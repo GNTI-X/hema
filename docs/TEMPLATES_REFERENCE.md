@@ -53,7 +53,7 @@ Use `hema template clone <name> <out.json>` to generate a clean starter payload 
 **Format:** `1920x1080`, `60 fps`, configurable `duration_s` (default `8.0s`)
 
 ### Features
-- Decodes any real MP4/MOV/MKV frame-by-frame via native `libavformat`/`libavcodec`/`libswscale`.
+- Decodes real H.264 `.mp4`/`.mov` footage frame-by-frame via pure-C99 ISO-BMFF + Cisco `libopenh264` (`hema_video_reader.c`).
 - Composites a top-left frosted liquid-glass HUD badge (`hud_title` + `hud_subtitle`).
 - Renders a bottom-center frosted liquid-glass caption pill displaying 3 words at a time with an animated cyan highlight pill tracking the exact active spoken word.
 
@@ -61,7 +61,7 @@ Use `hema template clone <name> <out.json>` to generate a clean starter payload 
 ```json
 {
   "hud_title": "LIVE B-ROLL COMPOSITOR",
-  "hud_subtitle": "NATIVE LIBAV DECODER + LIQUID GLASS HUD",
+  "hud_subtitle": "NATIVE OPENH264 DECODER + LIQUID GLASS HUD",
   "duration_s": 8.0,
   "width": 1920,
   "height": 1080,

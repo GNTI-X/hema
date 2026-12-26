@@ -1,16 +1,109 @@
-name: Publish npm package
+name: Build & Publish npm packages
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: "Publish @gnti-x/hema-linux-x64 and @gnti-x/hema to npm"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
+  build-linux-x64:
+    runs-on: ubuntu-latest
+    env:
+      BLOOD_VERSION: "0.0.23"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MIT/BSD/Apache native build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential clang pkg-config \
+            libcairo2-dev libpango1.0-dev libfontconfig1-dev \
+            librsvg2-dev libgdk-pixbuf-2.0-dev \
+            libopenh264-dev libvo-aacenc-dev
+
+      - name: Install Blood v0.0.23 (SHA-256 verified)
+        run: |
+          archive="blood-${BLOOD_VERSION}-linux-x86_64.tar.gz"
+          base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
+          tmp=$(mktemp -d)
+          curl -fsSL "$base/$archive" -o "$tmp/$archive"
+          curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
+          (cd "$tmp" && grep "  $archive\$" SHA256SUMS.txt > archive.sha256 && sha256sum -c archive.sha256)
+          mkdir -p "$HOME/.local/blood"
+          tar -xzf "$tmp/$archive" -C "$HOME/.local/blood"
+          rm -rf "$tmp"
+          echo "$HOME/.local/blood" >> "$GITHUB_PATH"
+          "$HOME/.local/blood/blood" --version
+
+      - name: Build Hema release binary
+        run: |
+          mkdir -p dist
+          blood build app.main --release -o dist/hema
+          ls -lh dist/hema
+
+      - name: Verify zero GPL/FFmpeg/Chromium dynamic links
+        run: |
+          echo "=== NEEDED shared libraries ==="
+          readelf -d dist/hema | grep NEEDED
+          ! readelf -d dist/hema | grep -iE "libav|libx264|libx265|chromium|cef|electron"
+
+      - name: Smoke test binary with HEMA_ASSETS_DIR
+        run: |
+          chmod +x dist/hema
+          HEMA_ASSETS_DIR="$PWD/assets" ./dist/hema doctor all
+
+      - name: Stage @gnti-x/hema-linux-x64 package and release tarball
+        run: |
+          mkdir -p npm-linux-x64/bin npm-linux-x64/assets
+          cp dist/hema npm-linux-x64/bin/hema
+          chmod +x npm-linux-x64/bin/hema
+          cp -r assets/. npm-linux-x64/assets/
+          tar -czf hema-linux-x64.tar.gz -C npm-linux-x64 bin assets
+          ls -lh hema-linux-x64.tar.gz
+
+      - name: Upload staged package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-linux-x64
+          path: |
+            npm-linux-x64/bin/hema
+            hema-linux-x64.tar.gz
+          retention-days: 7
+
+      - name: Upload binary archive to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" hema-linux-x64.tar.gz --clobber
+
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'release' || inputs.publish_npm
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Publish @gnti-x/hema-linux-x64 with provenance
+        if: github.event_name == 'release' || inputs.publish_npm
+        working-directory: npm-linux-x64
+        run: |
+          npm install -g npm@latest && npm --version
+          npm pack --dry-run
+          npm publish --access public --provenance
+
   publish:
+    needs: build-linux-x64
+    if: github.event_name == 'release' || inputs.publish_npm
     runs-on: ubuntu-latest
     defaults:
       run:

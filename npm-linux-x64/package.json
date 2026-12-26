@@ -1,0 +1,31 @@
+{
+  "name": "@gnti-x/hema-linux-x64",
+  "version": "3.4.0",
+  "description": "Prebuilt Linux x64 native binary and bundled assets for @gnti-x/hema (zero-compile install).",
+  "license": "MIT",
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GNTI-X/hema.git",
+    "directory": "npm-linux-x64"
+  },
+  "homepage": "https://github.com/GNTI-X/hema#readme",
+  "bugs": {
+    "url": "https://github.com/GNTI-X/hema/issues"
+  },
+  "files": [
+    "bin/",
+    "assets/"
+  ],
+  "keywords": [
+    "hema",
+    "video-engine",
+    "linux-x64",
+    "prebuilt"
+  ]
+}

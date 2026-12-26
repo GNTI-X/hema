@@ -32,25 +32,59 @@ if (args[0] === "init-skills") {
   process.exit(0);
 }
 
-// Resolve native Hema binary from platform package, local dist/hema, or PATH
-const candidates = [
-  path.resolve(__dirname, "..", "..", "dist", "hema"),
-  path.resolve(__dirname, "..", "native", process.platform === "win32" ? "hema.exe" : "hema"),
-  "hema"
-];
-
+// Resolve native Hema binary:
+// 1. Local source checkout (dist/hema)
+// 2. Prebuilt platform optionalDependency (@gnti-x/hema-<platform>-<arch>)
+// 3. Bundled native/hema inside this package
+// 4. `hema` on PATH
 let binPath = null;
-for (const c of candidates) {
-  if (c === "hema" || fs.existsSync(c)) {
-    binPath = c;
-    break;
+let assetsDir = null;
+
+const binName = process.platform === "win32" ? "hema.exe" : "hema";
+const localDist = path.resolve(__dirname, "..", "..", "dist", binName);
+if (fs.existsSync(localDist)) {
+  binPath = localDist;
+  const localAssets = path.resolve(__dirname, "..", "..", "assets");
+  if (fs.existsSync(localAssets)) assetsDir = localAssets;
+}
+
+if (!binPath) {
+  const platPkg = `@gnti-x/hema-${process.platform}-${process.arch}`;
+  try {
+    const pkgJsonPath = require.resolve(`${platPkg}/package.json`);
+    const pkgDir = path.dirname(pkgJsonPath);
+    const platBin = path.join(pkgDir, "bin", binName);
+    if (fs.existsSync(platBin)) {
+      binPath = platBin;
+      const platAssets = path.join(pkgDir, "assets");
+      if (fs.existsSync(platAssets)) assetsDir = platAssets;
+    }
+  } catch (_) {
+    // Platform optionalDependency not installed; fall back below.
   }
 }
 
 if (!binPath) {
-  console.error("Hema native binary not found. Run scripts/install.sh or build with Blood: blood build app.main --release -o dist/hema");
-  process.exit(1);
+  const bundledBin = path.resolve(__dirname, "..", "native", binName);
+  if (fs.existsSync(bundledBin)) {
+    binPath = bundledBin;
+  } else {
+    binPath = "hema";
+  }
 }
 
-const res = spawnSync(binPath, args, { stdio: "inherit" });
+const env = { ...process.env };
+if (assetsDir && !env.HEMA_ASSETS_DIR) {
+  env.HEMA_ASSETS_DIR = assetsDir;
+}
+
+const res = spawnSync(binPath, args, { stdio: "inherit", env });
+if (res.error && res.error.code === "ENOENT") {
+  console.error(
+    `Hema native binary not found for ${process.platform}-${process.arch}.\n` +
+    "On Linux x64, reinstall with: npm install -g @gnti-x/hema\n" +
+    "Or build from source: https://github.com/GNTI-X/hema#quickstart"
+  );
+  process.exit(1);
+}
 process.exit(res.status === null ? 1 : res.status);

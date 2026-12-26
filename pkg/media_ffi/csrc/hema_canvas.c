@@ -52,6 +52,12 @@ int32_t hema_register_font_dir(const uint8_t* path, uint64_t path_len) {
 static void hema_ensure_bundled_fonts(void) {
     if (g_fonts_initialized) return;
     g_fonts_initialized = 1;
+    const char* assets_dir = getenv("HEMA_ASSETS_DIR");
+    if (assets_dir && assets_dir[0] != '\0') {
+        char fdir[1024];
+        snprintf(fdir, sizeof(fdir), "%s/fonts", assets_dir);
+        if (FcConfigAppFontAddDir(FcConfigGetCurrent(), (const FcChar8*)fdir)) return;
+    }
     FcConfigAppFontAddDir(FcConfigGetCurrent(), (const FcChar8*)"assets/fonts");
 }
 

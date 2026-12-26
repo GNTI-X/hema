@@ -2,6 +2,14 @@
 
 All notable changes to **Hema** are documented in this file.
 
+## [3.4.0] - 2026-12-26
+### Added
+- **Zero-Compile npm Installs (`@gnti-x/hema-linux-x64`):** Added prebuilt Linux x64 `optionalDependency` package bundling the release `hema` binary and runtime `assets/` (16 studio fonts, hands, characters, and offline Africa vector map).
+- **`HEMA_ASSETS_DIR` Support (`hema_canvas.c`, `hema_broadcast.c`):** Resolves bundled fonts and the Natural Earth Africa vector map from `HEMA_ASSETS_DIR` when running `hema` from any working directory.
+- **Release Binary CI Job (`.github/workflows/npm-publish.yml`):** Installs pinned `blood` v0.0.23 (SHA-256 verified), builds `dist/hema`, audits `readelf -d` for zero FFmpeg/GPL/Chromium links, uploads `hema-linux-x64.tar.gz` to the GitHub Release, and publishes both `@gnti-x/hema-linux-x64` and `@gnti-x/hema` with OIDC provenance.
+### Fixed
+- Cleaned up remaining pre-v2 `libav*` notes in `docs/TEMPLATES_REFERENCE.md` and `examples/launch_v3_editorial_short.json`.
+
 ## [3.3.1] - 2026-12-26
 ### Fixed
 - **Documentation Codec Hygiene:** Updated remaining pre-v2 `libavcodec`/`libavformat`/`libswscale`/`libx264` references in `EXTENDING_HEMA.md` and `docs/AGENT_GUIDE.md` to match the zero-FFmpeg `libopenh264` + `libvo-aacenc` + pure-C ISO-BMFF stack.

@@ -577,6 +577,13 @@ static HbjVal *g_africa_map = NULL;
 
 static void hb_ensure_africa_map(void) {
     if (g_africa_map) return;
+    const char *assets_dir = getenv("HEMA_ASSETS_DIR");
+    if (assets_dir && assets_dir[0] != '\0') {
+        char mpath[1024];
+        snprintf(mpath, sizeof(mpath), "%s/broadcast/africa_110m.json", assets_dir);
+        g_africa_map = hbj_parse_file(mpath);
+        if (g_africa_map) return;
+    }
     g_africa_map = hbj_parse_file("assets/broadcast/africa_110m.json");
 }
 

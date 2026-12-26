@@ -1,6 +1,6 @@
 {
   "name": "@gnti-x/hema",
-  "version": "3.3.1",
+  "version": "3.4.0",
   "description": "Zero-Chromium, zero-FFmpeg, MIT/BSD/Apache native video, whiteboard, launch, and broadcast news engine.",
   "license": "MIT",
   "repository": {
@@ -19,6 +19,9 @@
     "bin/",
     "skills/"
   ],
+  "optionalDependencies": {
+    "@gnti-x/hema-linux-x64": "3.4.0"
+  },
   "engines": {
     "node": ">=18.0.0"
   },
