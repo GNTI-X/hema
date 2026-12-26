@@ -1,6 +1,6 @@
 # Hema v0.5.0: AI Agent Operator Guide
 
-Hema is a native, zero-Chromium programmatic video and motion-graphics engine written in Blood with direct C FFI bindings to Cairo, Pango, Fontconfig, libavcodec/libavformat/libswscale, and a 48 kHz pure-Blood Audio DSP mixer.
+Hema is a native, zero-Chromium, zero-FFmpeg, zero-GPL programmatic video and motion-graphics engine written in Blood with direct C FFI bindings to Cairo, Pango, Fontconfig, `librsvg`, `gdk-pixbuf-2.0`, Cisco `libopenh264` (BSD-2-Clause), VisualOn `libvo-aacenc` (Apache-2.0), a pure-C MIT ISO-BMFF MP4 muxer/demuxer, and a 48 kHz pure-Blood Audio DSP mixer.
 
 This guide is written for AI agents operating the `hema` CLI to produce broadcast-ready 16:9 and 9:16 videos, product launches, live news clips, B-roll captioned shorts, and smooth Bezier whiteboard doodles.
 
@@ -94,9 +94,9 @@ All text in Hema is rendered through pure vector outline fills (`pango_cairo_lay
 
 ## 5. Performance & Multi-Threaded Encoding
 
-Hema v0.5.0 uses a 4-slot `pthread` ring buffer inside `hema_encoder.c` so frame rendering (Cairo/Pango/blur) and H.264 encoding (`libx264`) run concurrently on separate threads.
+Hema uses a 4-slot `pthread` ring buffer inside `hema_encoder.c` so frame rendering (Cairo/Pango/blur) and H.264 encoding (`libopenh264`) run concurrently on separate threads.
 
-- Pass `--threads 0` (default) to let `libx264` auto-detect all available CPU cores.
+- Pass `--threads 0` (default) to auto-detect available CPU cores.
 - Pass `--threads N` (for example `--threads 4`) when running multiple parallel Hema render workers on a shared server so workers do not oversubscribe cores.
 - **Measured 1080p60 benchmarks:**
   - `hema broll` (480 frames, 8.0s, live MP4 decode + glass HUD + captions): ~10.8s
@@ -117,4 +117,4 @@ Hema rejects generic AI video slop at both the template and Critic Gate layers:
 - **Binary not found:** Run `blood build app.main --release -o dist/hema` from the `hema/` directory (requires `blood` in `PATH`).
 - **Doctor reports a collision after editing JSON:** Run `hema doctor --fix glass your_config.json` or shorten the offending headline/metric value so it stays on one or two clean lines.
 - **Fonts look generic:** Verify `assets/fonts/` exists relative to the working directory when invoking `hema`. Run `hema` from the `hema/` project root so Fontconfig discovers `assets/fonts/` and `assets/hands/`.
-- **B-roll input fails to open:** Confirm the input file is a valid MP4/MOV/MKV readable by `ffmpeg`/`libavformat` and has a video stream.
+- **B-roll input fails to open:** Confirm the input file is a valid H.264 `.mp4`/`.mov` with an ISO-BMFF container and video track supported by `hema_video_reader.c` (`libopenh264`).

@@ -2,6 +2,11 @@
 
 All notable changes to **Hema** are documented in this file.
 
+## [3.3.1] - 2026-12-26
+### Fixed
+- **Documentation Codec Hygiene:** Updated remaining pre-v2 `libavcodec`/`libavformat`/`libswscale`/`libx264` references in `EXTENDING_HEMA.md` and `docs/AGENT_GUIDE.md` to match the zero-FFmpeg `libopenh264` + `libvo-aacenc` + pure-C ISO-BMFF stack.
+- **npm Packaging:** Normalized `bin.hema` to `bin/hema.js` for warning-free publishing and validated GitHub Actions OIDC Trusted Publishing (`--provenance`).
+
 ## [3.3.0] - 2026-12-26
 ### Added
 - **10-Transition Broadcast Library (`hema_broadcast_presets.c`):** Offscreen double-buffered Cairo transitions selectable per scene (`crossfade`, `dip_to_black`, `dip_to_white`, `slide_left`, `slide_right`, `slide_up`, `wipe_left`, `wipe_diagonal`, `iris_zoom`, `luma_curtain`).

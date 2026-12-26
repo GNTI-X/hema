@@ -71,5 +71,5 @@ Include all fields below so Blood's strict JSON parser succeeds on the first try
    ```
 5. **Visual QA:** `python3 scripts/qa_side_by_side.py reference.mp4 demos/my-demo/demo.mp4 demos/my-demo/side_by_side.png` and inspect before shipping.
 
-## Codec & Zero-FFmpeg Roadmap
-Hema links `libavcodec`/`libx264` in-process purely to compress Cairo RGBA buffers into standards-compliant H.264 + AAC MP4s (unlike Chromium, there is zero browser runtime, DOM, or IPC overhead). If you need a strictly permissive MIT/BSD zero-FFmpeg build in the future, `pkg/media_ffi/csrc/hema_encoder.c` is cleanly isolated behind 4 functions (`open_encoder`, `write_video_frame`, `write_audio_frames`, `close_encoder`) so it can be swapped for a ~500-line MP4 muxer + OpenH264 (BSD) or native hardware encoders (VideoToolbox / VA-API / Media Foundation).
+## Codec & Zero-FFmpeg Architecture
+Hema is strictly zero-FFmpeg, zero-GPL, and zero-Chromium. `pkg/media_ffi/csrc/hema_encoder.c` and `hema_video_reader.c` encode and decode H.264/AAC MP4s entirely in-process using Cisco `libopenh264` (BSD-2-Clause), VisualOn `libvo-aacenc` (Apache-2.0), and Hema's pure-C MIT ISO-BMFF muxer/demuxer (`hema_mp4_muxer.h`). The encoder remains cleanly isolated behind 4 functions (`open_encoder`, `write_video_frame`, `write_audio_frames`, `close_encoder`) so platform hardware encoders (VideoToolbox / VA-API / Media Foundation) can be plugged in if desired.
