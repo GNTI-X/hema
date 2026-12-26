@@ -99,6 +99,11 @@ jobs:
         working-directory: npm-linux-x64
         run: |
           npm install -g npm@latest && npm --version
+          ver=$(node -p "require('./package.json').version")
+          if npm view "@gnti-x/hema-linux-x64@${ver}" version >/dev/null 2>&1; then
+            echo "@gnti-x/hema-linux-x64@${ver} already published; skipping."
+            exit 0
+          fi
           npm pack --dry-run
           npm publish --access public --provenance
 
