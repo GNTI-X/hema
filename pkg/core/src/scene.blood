@@ -1,0 +1,276 @@
+namespace core
+
+@derive(std.Json)
+pub struct LiveNewsOverrides {
+    pub logo_dx: f64
+    pub logo_dy: f64
+    pub headline_dy: f64
+    pub headline_size: i32
+    pub lower_third_dy: f64
+    pub hide_ticker: bool
+}
+
+pub fn default_news_overrides() -> LiveNewsOverrides {
+    LiveNewsOverrides {
+        logo_dx: 0.0,
+        logo_dy: 0.0,
+        headline_dy: 0.0,
+        headline_size: 0,
+        lower_third_dy: 0.0,
+        hide_ticker: false,
+    }
+}
+
+@derive(std.Json)
+pub struct LiveNewsScene {
+    pub brand: str
+    pub category_tag: str
+    pub headline: str
+    pub subhead: str
+    pub bullet_1: str
+    pub bullet_2: str
+    pub bullet_3: str
+    pub ticker_text: str
+    pub source_credit: str
+    pub accent_hex: str
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+    pub supersample: i32
+    pub overrides: LiveNewsOverrides
+}
+
+pub fn default_live_news() -> LiveNewsScene {
+    LiveNewsScene {
+        brand: "HEMA LIVE DESK",
+        category_tag: "BREAKING NEWS",
+        headline: "Native Video Engine Cuts AI News Render Times by 18x",
+        subhead: "Zero-Chromium Blood pipeline delivers broadcast 1080p60 MP4s in seconds on standard VPS hardware",
+        bullet_1: "Reusable slot templates let AI desks publish breaking stories from 15-line JSON payloads",
+        bullet_2: "One-line semantic #id overrides move headlines, logos, and lower-thirds instantly",
+        bullet_3: "Pre-baked static studio layers eliminate redundant frame rasterization",
+        ticker_text: "LIVE: HEMA 0.1 BENCHMARK HITS 1080P60 IN UNDER 8 SECONDS  |  ZERO CHROMIUM RAM OVERHEAD  |  FULL AUDIO-VIDEO SYNC AT 48 KHZ  |  HYPERFRAMES & REMOTION IMPORTER LIVE",
+        source_credit: "SOURCE: HEMA BROADCAST BENCHMARK LAB",
+        accent_hex: "#E11D48",
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 7.0,
+        supersample: 1,
+        overrides: default_news_overrides(),
+    }
+}
+
+@derive(std.Json)
+pub struct LaunchScene {
+    pub pack: str
+    pub product_name: str
+    pub tagline: str
+    pub feature_1_title: str
+    pub feature_1_desc: str
+    pub feature_2_title: str
+    pub feature_2_desc: str
+    pub feature_3_title: str
+    pub feature_3_desc: str
+    pub metric_big: str
+    pub metric_label: str
+    pub cta_url: str
+    pub accent_hex: str
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+    pub supersample: i32
+}
+
+pub fn default_apple_launch() -> LaunchScene {
+    LaunchScene {
+        pack: "apple_keynote",
+        product_name: "HEMA STUDIO",
+        tagline: "Cinema speed. Zero Chromium.",
+        feature_1_title: "Native Cairo + Pango Engine",
+        feature_1_desc: "2x Lanczos supersampled typography and vector motion at native C speed.",
+        feature_2_title: "Built for AI Agents",
+        feature_2_desc: "Reusable slot templates, semantic #id overrides, and instant multi-aspect editions.",
+        feature_3_title: "Zero-Copy H.264 + AAC",
+        feature_3_desc: "In-process ISO-BMFF muxing with OpenH264, vo-aacenc, and pure-Blood 48 kHz sound design.",
+        metric_big: "18x",
+        metric_label: "FASTER THAN HEADLESS BROWSER RENDERERS",
+        cta_url: "hema.build",
+        accent_hex: "#E11D48",
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 8.0,
+        supersample: 1,
+    }
+}
+
+pub fn default_google_launch() -> LaunchScene {
+    LaunchScene {
+        pack: "google_kinetic",
+        product_name: "HEMA",
+        tagline: "Create. Remix. Ship in seconds.",
+        feature_1_title: "Live News Templates",
+        feature_1_desc: "Swap headlines and move any layer with one JSON override.",
+        feature_2_title: "Whiteboard Doodles",
+        feature_2_desc: "Automatic drawing hand + velocity-synced marker audio.",
+        feature_3_title: "Import Your HTML",
+        feature_3_desc: "Bring HyperFrames and Remotion projects straight into Blood.",
+        metric_big: "100%",
+        metric_label: "NATIVE BLOOD + ZERO CHROMIUM",
+        cta_url: "hema.build",
+        accent_hex: "#2563EB",
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 8.0,
+        supersample: 1,
+    }
+}
+
+@derive(std.Json)
+pub struct DoodleScene {
+    pub surface: str
+    pub title: str
+    pub step_1_label: str
+    pub step_1_icon: str
+    pub step_2_label: str
+    pub step_2_icon: str
+    pub step_3_label: str
+    pub step_3_icon: str
+    pub accent_hex: str
+    pub draw_speed_px_s: f64
+    pub squeak_amount: f64
+    pub erase_at_end: bool
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+}
+
+pub fn default_doodle_scene() -> DoodleScene {
+    DoodleScene {
+        surface: "whiteboard",
+        title: "SMOOTH CURVES",
+        step_1_label: "ALPINE RANGE",
+        step_1_icon: "mountain",
+        step_2_label: "DNA HELIX",
+        step_2_icon: "dna",
+        step_3_label: "BEZIER SPLINES",
+        step_3_icon: "curves",
+        accent_hex: "#DC2626",
+        draw_speed_px_s: 1350.0,
+        squeak_amount: 0.16,
+        erase_at_end: true,
+        width: 1920,
+        height: 1080,
+        fps: 60,
+    }
+}
+
+pub struct RenderStats {
+    pub output_path: str
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub total_frames: i32
+    pub duration_s: f64
+    pub render_ms: u64
+    pub audio_rms: f64
+}
+
+@derive(std.Json)
+pub struct DoodleExplainerSpec {
+    pub audio_wav: str
+    pub b1_dur_s: f64
+    pub b1_draw_end_s: f64
+    pub b1_erase_start_s: f64
+    pub b1_erase_end_s: f64
+    pub b1_title: str
+    pub b1_box1_icon: str
+    pub b1_box1_title: str
+    pub b1_box1_sub: str
+    pub b1_box2_icon: str
+    pub b1_box2_title: str
+    pub b1_box2_sub: str
+    pub b1_box3_icon: str
+    pub b1_box3_title: str
+    pub b1_box3_sub: str
+    pub b1_footer: str
+    pub b2_dur_s: f64
+    pub b2_sketch_end_s: f64
+    pub b2_reveal_dur_s: f64
+    pub b2_title: str
+    pub b2_image: str
+    pub b3_dur_s: f64
+    pub b3_img_end_s: f64
+    pub b3_reveal_dur_s: f64
+    pub b3_txt_end_s: f64
+    pub b3_image: str
+    pub b3_header: str
+    pub b3_item1: str
+    pub b3_item2: str
+    pub b3_item3: str
+    pub b3_signoff: str
+}
+
+
+@derive(std.Json)
+pub struct DoodleActorSpec {
+    pub kind: str
+    pub x0: f64
+    pub y0: f64
+    pub x1: f64
+    pub y1: f64
+    pub rx: f64
+    pub ry: f64
+    pub count: i32
+    pub speed: f64
+    pub size: f64
+    pub color: str
+    pub start_after_reveal: bool
+    pub trigger_s: f64
+    pub end_s: f64
+    pub label: str
+    pub sprite_path: str
+    pub path_mode: str
+    pub path_pts: Vec<f64>
+    pub frame_fps: f64
+    pub sprite_frames: Vec<str>
+}
+
+@derive(std.Json)
+pub struct InfiniteCanvasNode {
+    pub kind: str
+    pub wx: f64
+    pub wy: f64
+    pub cam_zoom: f64
+    pub pan_dur_s: f64
+    pub start_s: f64
+    pub draw_end_s: f64
+    pub reveal_end_s: f64
+    pub title: str
+    pub subtitle: str
+    pub image_path: str
+    pub item1: str
+    pub item2: str
+    pub item3: str
+    pub footer: str
+    pub accent: str
+    pub has_connector: bool
+    pub connect_from_x: f64
+    pub connect_from_y: f64
+    pub dynamic: bool
+    pub actors: Vec<DoodleActorSpec>
+    pub detach_at_s: f64
+    pub depth_z: f64
+}
+
+@derive(std.Json)
+pub struct InfiniteCanvasSpec {
+    pub audio_wav: str
+    pub fps: i32
+    pub total_dur_s: f64
+    pub nodes: Vec<InfiniteCanvasNode>
+}

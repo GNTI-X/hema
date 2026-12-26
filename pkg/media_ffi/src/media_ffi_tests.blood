@@ -1,0 +1,44 @@
+namespace media_ffi
+
+test "surface creation, text measure, doodle hand, and MP4+AAC muxing" {
+    provide { NativeMedia } {
+        let surf = create_surface(640, 360, 1)?
+        clear(surf, rgb_u8(14, 17, 23, 1.0))
+        fill_rect(surf, 40.0, 40.0, 560.0, 120.0, 16.0, rgb_u8(185, 28, 60, 1.0))
+        draw_text(surf, "Hema Native Engine", "Sans Bold 28", 64.0, 72.0, 500.0, 0, rgba(1.0, 1.0, 1.0, 1.0), 0.5, 0.35)
+        let tw = measure_text_width(surf, "Hema Native Engine", "Sans Bold 28", 500.0)
+        assert tw > 100.0
+
+        let pts: Vec<f64> = Vec.new()
+        pts.push(80.0)
+        pts.push(240.0)
+        pts.push(220.0)
+        pts.push(200.0)
+        pts.push(420.0)
+        pts.push(260.0)
+        draw_doodle_polyline(surf, pts.view_of(), 5.0, rgba(1.0, 1.0, 1.0, 1.0), 220.0)
+        draw_doodle_hand(surf, 220.0, 200.0, 0.08, 0.0, 0, 0)
+
+        save_png(surf, "/tmp/hema_ffi_test.png")?
+        let png_bytes = encode_png_mem(surf)?
+        assert png_bytes.len() > 1000
+
+        let enc = open_encoder("/tmp/hema_ffi_test.mp4", 640, 360, 30, 1800, true)?
+        let f: i32 = 0
+        while f < 15 {
+            write_video_frame(enc, surf)?
+            f = f + 1
+        }
+        let pcm: Vec<f32> = Vec.with_capacity(48000)
+        let i: i32 = 0
+        while i < 24000 {
+            let s: f32 = 0.15
+            pcm.push(s)
+            pcm.push(s)
+            i = i + 1
+        }
+        write_audio_frames(enc, pcm.view_of())?
+        close_encoder(enc)?
+        destroy_surface(surf)
+    }
+}

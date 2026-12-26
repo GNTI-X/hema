@@ -1,0 +1,183 @@
+namespace core
+
+// =========================================================================
+// WORD-SYNCED KINETIC CAPTIONS + REAL B-ROLL VIDEO COMPOSITING ENGINE
+// =========================================================================
+
+@derive(std.Json)
+pub struct CaptionWord {
+    pub word: str
+    pub start_s: f64
+    pub end_s: f64
+}
+
+@derive(std.Json)
+pub struct BRollCaptionScene {
+    pub video_path: str
+    pub badge: str
+    pub title: str
+    pub accent_hex: str
+    pub words: Vec<CaptionWord>
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+}
+
+pub fn default_broll_scene(video_path: str) -> BRollCaptionScene {
+    let ws: Vec<CaptionWord> = Vec.new()
+    ws.push(CaptionWord { word: "HEMA", start_s: 0.2, end_s: 0.7 })
+    ws.push(CaptionWord { word: "COMPOSITES", start_s: 0.7, end_s: 1.3 })
+    ws.push(CaptionWord { word: "REAL", start_s: 1.3, end_s: 1.8 })
+    ws.push(CaptionWord { word: "VIDEO", start_s: 1.8, end_s: 2.4 })
+    ws.push(CaptionWord { word: "WITH", start_s: 2.5, end_s: 2.9 })
+    ws.push(CaptionWord { word: "LIQUID", start_s: 2.9, end_s: 3.5 })
+    ws.push(CaptionWord { word: "GLASS", start_s: 3.5, end_s: 4.1 })
+    ws.push(CaptionWord { word: "AND", start_s: 4.2, end_s: 4.6 })
+    ws.push(CaptionWord { word: "WORD-SYNCED", start_s: 4.6, end_s: 5.4 })
+    ws.push(CaptionWord { word: "CAPTIONS", start_s: 5.4, end_s: 6.2 })
+    ws.push(CaptionWord { word: "AT", start_s: 6.3, end_s: 6.6 })
+    ws.push(CaptionWord { word: "60 FPS", start_s: 6.6, end_s: 7.5 })
+
+    BRollCaptionScene {
+        video_path: video_path.clone(),
+        badge: "LIVE B-ROLL COMPOSITOR",
+        title: "NATIVE OPENH264 DECODER + LIQUID GLASS HUD",
+        accent_hex: "#38BDF8",
+        words: ws,
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 8.0,
+    }
+}
+
+// Renders word-level active-highlighted kinetic captions in 3-word phrases, optically centered
+pub fn draw_kinetic_captions(
+    surf: i32,
+    words: [CaptionWord],
+    t_s: f64,
+    cx: f64,
+    cy: f64,
+    accent: media_ffi.Color
+) needs { media_ffi.NativeMedia } {
+    if words.len() == 0 { return () }
+    // Find currently active word index
+    let active: i32 = -1
+    let i: u64 = 0
+    while i < words.len() {
+        if t_s >= words[i].start_s && t_s <= words[i].end_s + 0.12 {
+            active = i.to_i32()
+        }
+        i = i + 1
+    }
+    if active < 0 { return () }
+
+    // Group into clean 3-word phrases
+    let group_start = (active / 3) * 3
+    let group_end = group_start + 3
+    if group_end.to_u64() > words.len() {
+        group_end = words.len().to_i32()
+    }
+
+    // Measure total phrase width so active word pill lands accurately
+    let gap = 22.0
+    let total_w = 0.0
+    let k = group_start
+    while k < group_end {
+        let tb = media_ffi.measure_text_extents(surf, words[k.to_u64()].word, "@display 54", 0.0, 0.0)
+        total_w = total_w + tb.ink_w
+        if k + 1 < group_end { total_w = total_w + gap }
+        k = k + 1
+    }
+
+    // Frosted dark glass caption pill backdrop
+    let pad_x = 42.0
+    let pad_y = 22.0
+    media_ffi.draw_liquid_glass_panel(
+        surf,
+        cx - total_w * 0.5 - pad_x,
+        cy - 44.0 - pad_y * 0.5,
+        total_w + pad_x * 2.0,
+        88.0 + pad_y,
+        24.0,
+        16,
+        media_ffi.rgba(0.04, 0.06, 0.12, 0.62),
+        0.38,
+        0.16
+    )
+
+    let cursor_x = cx - total_w * 0.5
+    let m = group_start
+    while m < group_end {
+        let w_item = words[m.to_u64()]
+        let tb = media_ffi.measure_text_extents(surf, w_item.word, "@display 54", 0.0, 0.0)
+        let word_cx = cursor_x + tb.ink_w * 0.5
+        if m == active {
+            let pop = spring_eval(max_f64(t_s - w_item.start_s, 0.0), 320.0, 18.0)
+            let sc = lerp(0.92, 1.06, clamp_f64(pop, 0.0, 1.05))
+            media_ffi.save(surf)
+            media_ffi.translate(surf, word_cx, cy)
+            media_ffi.scale(surf, sc, sc)
+            media_ffi.fill_rect(surf, -tb.ink_w * 0.5 - 14.0, -36.0, tb.ink_w + 28.0, 72.0, 14.0, accent)
+            media_ffi.draw_text_centered(surf, w_item.word, "@display 54", 0.0, 0.0, 0.0, media_ffi.rgb_u8(8, 12, 20, 1.0), 0.0, 0.0)
+            media_ffi.restore(surf)
+        } else {
+            let col = if m < active { media_ffi.rgba(1.0, 1.0, 1.0, 0.92) } else { media_ffi.rgba(1.0, 1.0, 1.0, 0.50) }
+            media_ffi.draw_text_centered(surf, w_item.word, "@display 54", word_cx, cy, 0.0, col, 0.0, 0.25)
+        }
+        cursor_x = cursor_x + tb.ink_w + gap
+        m = m + 1
+    }
+}
+
+pub fn render_broll_caption_mp4(sc: BRollCaptionScene, out_path: str) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 7000, true)?
+    let vid = media_ffi.video_open(sc.video_path)
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let accent = parse_hex_color(sc.accent_hex, 1.0)
+
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        media_ffi.clear(surf, media_ffi.rgb_u8(8, 10, 16, 1.0))
+
+        // 1. Live decoded B-roll MP4 video full-bleed background
+        if vid >= 0 {
+            media_ffi.video_draw_frame(surf, vid, t_s, 0.0, 0.0, w, h, 0.0, 0.88)
+        } else {
+            media_ffi.draw_mesh_gradient(surf, t_s, media_ffi.rgb_u8(8, 12, 24, 1.0), accent, media_ffi.rgb_u8(99, 102, 241, 1.0), media_ffi.rgb_u8(244, 63, 94, 1.0))
+        }
+
+        // 2. Top-left frosted Liquid Glass Broadcast Pill
+        media_ffi.draw_liquid_glass_panel(surf, 56.0, 48.0, 620.0, 74.0, 20.0, 18, media_ffi.rgba(0.04, 0.07, 0.14, 0.56), 0.42, 0.18)
+        media_ffi.fill_circle(surf, 92.0, 85.0, 7.0, media_ffi.rgb_u8(244, 63, 94, 1.0))
+        media_ffi.draw_text(surf, sc.badge, "@mono 18", 116.0, 63.0, 540.0, 0, media_ffi.rgb_u8(248, 250, 252, 0.96), 2.0, 0.0)
+        media_ffi.draw_text(surf, sc.title, "@ui-reg 14", 116.0, 89.0, 540.0, 0, media_ffi.rgb_u8(203, 213, 225, 0.86), 0.5, 0.0)
+
+        // 3. Word-synced kinetic captions inside frosted lower-third pill
+        draw_kinetic_captions(surf, sc.words.view_of(), t_s, w * 0.5, h - 145.0, accent)
+
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    if vid >= 0 { media_ffi.video_close(vid) }
+
+    let abuf = create_audio_buffer(sc.duration_s)
+    mix_editorial_short_bed(mut abuf, 0.50)
+    let rms = master_normalize_lufs(mut abuf, 0.14)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+}

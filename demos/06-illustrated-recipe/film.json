@@ -1,0 +1,33 @@
+{
+  "title": "Ref 06 1:1 Replication - ror-fly-9950f1 (Illustrated Negroni Recipe)",
+  "brand": "HEMA",
+  "version": "v1.0.4",
+  "style": "paper_ui",
+  "width": 1080,
+  "height": 1080,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.05,
+  "fade_out_s": 0.15,
+  "show_hud": false,
+  "cta": "",
+  "segments": [
+    {
+      "module": "recipe_illustrated",
+      "style": "paper_ui",
+      "duration_s": 30.0,
+      "transition": "cut",
+      "kicker": "a 30 second recipe",
+      "headline": "HEMA NEGRONI",
+      "subheadline": "equal parts  /  stirred  /  on the rocks",
+      "badge": "CIN CIN",
+      "items": [],
+      "metric_num": 30,
+      "metric_label": "seconds",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#E03A24",
+      "elements": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "mp4_path": "out/hema_v33_real_video_and_transitions_1080p.mp4",
+  "poster_path": "demos/23-hema-v31-all-presets/d28_poster.jpg",
+  "qa_sheet_path": "out/hema_v33_transitions_qa_sheet.jpg",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "frames": 360,
+  "duration_sec": 15.000,
+  "target_lufs": -14.0,
+  "measured_lufs": -14.0
+}

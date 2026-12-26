@@ -1,0 +1,177 @@
+{
+  "preset": "flagship_show",
+  "output": {
+    "mp4_path": "out/hema_news_v3_flagship_1080p.mp4",
+    "poster_path": "out/hema_news_v3_poster_1080p.jpg",
+    "qa_sheet_path": "out/hema_news_v3_qa_sheet.jpg",
+    "probe_report_path": "out/hema_news_v3_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "logo_path": "",
+    "masthead_left": "HEMA NEWS DESK",
+    "masthead_tag": "SATURDAY FLAGSHIP SHOW",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "music_bed_wav": "",
+    "intro_lead_sec": 0.4,
+    "duck_db": -19.0
+  },
+  "scenes": [
+    {
+      "id": "opener",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 17.2,
+      "masthead_tag": "SATURDAY FLAGSHIP SHOW",
+      "location_pill": "PAN-AFRICA & DIASPORA",
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": { "zoom_start": 1.0, "zoom_end": 1.07, "pan_x": [0.0, 0.015], "pan_y": [0.0, -0.01] }
+      },
+      "overlay": {
+        "template": "hero_title_card",
+        "theme": "matte_obsidian",
+        "kicker": "SATURDAY, 26 DECEMBER 2026",
+        "headline": "Continental Voices & Diaspora Bridges",
+        "dek": "Four major continental research networks expand doctoral training, fellowships, and joint university consortia from Dakar to Kigali and Ben Guerir."
+      }
+    },
+    {
+      "id": "map_board",
+      "type": "editorial_board",
+      "start_sec": 17.2,
+      "end_sec": 33.1,
+      "background": "#F5F4F0",
+      "template": "africa_map_legend",
+      "kicker": "CONTINENTAL GEOGRAPHY - 26 DECEMBER 2026",
+      "headline": "Regional Hubs Across Four Research Bridges",
+      "subhead": "Countries featured in today's Continental Voices and Diaspora Bridges broadcast",
+      "map": {
+        "highlight_iso": {
+          "ETH": "#166534",
+          "GHA": "#166534",
+          "MOZ": "#166534",
+          "SEN": "#166534",
+          "TZA": "#166534",
+          "MAR": "#0F766E",
+          "ZAF": "#1D4ED8",
+          "NGA": "#B45309",
+          "CMR": "#D97706"
+        },
+        "pins": [
+          { "label": "Dakar", "lat": 14.7167, "lon": -17.4677 },
+          { "label": "Ben Guerir", "lat": 32.2359, "lon": -7.9538 },
+          { "label": "Accra", "lat": 5.6037, "lon": -0.1870 },
+          { "label": "Addis Ababa", "lat": 9.0320, "lon": 38.7469 },
+          { "label": "Dar es Salaam", "lat": -6.7924, "lon": 39.2083 },
+          { "label": "Cape Town", "lat": -33.9249, "lon": 18.4241 }
+        ],
+        "arcs": [
+          { "from": [14.7167, -17.4677], "to": [32.2359, -7.9538], "color": "#D99B26" },
+          { "from": [32.2359, -7.9538], "to": [9.0320, 38.7469], "color": "#D99B26" },
+          { "from": [9.0320, 38.7469], "to": [-33.9249, 18.4241], "color": "#D99B26" }
+        ]
+      },
+      "legend": [
+        {
+          "color": "#166534",
+          "title": "Five Lead Consortium Countries (2027 to 2032)",
+          "desc": "Ethiopia, Ghana, Mozambique, Senegal, and Tanzania coordinate postgraduate capacity grants across Sub-Saharan partner universities."
+        },
+        {
+          "color": "#0F766E",
+          "title": "North Africa: 2028 Research Summit Host",
+          "desc": "Ben Guerir, Morocco confirmed as host venue for the Third Africa-Europe Clusters of Research Excellence Conference."
+        },
+        {
+          "color": "#1D4ED8",
+          "title": "Southern Africa: University Alliance Leadership",
+          "desc": "Southern African hubs anchor the 23-university continental research alliance spanning doctoral supervision and mobility."
+        },
+        {
+          "color": "#B45309",
+          "title": "West & Central Africa: Top Submission Origins",
+          "desc": "Nigeria led with more than 190 submissions and Cameroon followed with over 130 across the 425 eligible proposals reviewed."
+        }
+      ],
+      "source_footer": "Sources: Natural Earth 110m map data; Continental Research Bulletin No. 18 (Dec 2026); University Alliance Brief (Dec 2026)."
+    },
+    {
+      "id": "kpi_strip",
+      "type": "media_with_glass",
+      "start_sec": 33.1,
+      "end_sec": 49.6,
+      "masthead_tag": "CONTINENTAL VOICES",
+      "location_pill": "DAKAR, SENEGAL",
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/library.jpg",
+        "ken_burns": { "zoom_start": 1.0, "zoom_end": 1.06, "pan_x": [0.0, -0.015], "pan_y": [0.0, 0.0] }
+      },
+      "overlay": {
+        "template": "metric_strip_4col",
+        "theme": "clean_white_glass",
+        "kicker": "RESEARCH BULLETIN NO. 18 - 16 DECEMBER 2026",
+        "title": "2026 Selection Pool & Outcomes",
+        "metrics": [
+          { "value": "425", "label": "Eligible proposals (+12.73% vs 2025)" },
+          { "value": "63%", "label": "Women applicants in 2026 cohort" },
+          { "value": "27", "label": "Projects retained after review" },
+          { "value": "$25K", "label": "Max group grant ceiling (USD)" }
+        ],
+        "source_footer": "Source: Research Secretariat Selection Report (16 December 2026). Working languages: 275 English, 141 French, 9 Portuguese."
+      }
+    },
+    {
+      "id": "data_brief",
+      "type": "editorial_board",
+      "start_sec": 49.6,
+      "end_sec": 63.6,
+      "background": "#F5F4F0",
+      "template": "comparison_bars_funnel",
+      "kicker": "DATA BRIEF - BULLETIN ONLINE NO. 18",
+      "headline": "2026: Broader Regional Reach & Peer Review Funnel",
+      "subhead": "Eligible applications rose 12.73% year-on-year from 377 (2025) to 425 (2026), with East Africa gaining 10 percentage points",
+      "left_title": "SHARE OF ELIGIBLE APPLICATIONS (%)",
+      "bar_max": 60.0,
+      "bars": [
+        { "label": "West Africa", "v2025": 55, "v2026": 44, "delta": "-11 pp" },
+        { "label": "East Africa", "v2025": 15, "v2026": 25, "delta": "+10 pp" },
+        { "label": "Central Africa", "v2025": 14, "v2026": 17, "delta": "+3 pp" },
+        { "label": "Southern Africa", "v2025": 14, "v2026": 11, "delta": "-3 pp" },
+        { "label": "North Africa", "v2025": 2, "v2026": 3, "delta": "+1 pp" }
+      ],
+      "right_title": "2026 SELECTION FUNNEL",
+      "funnel": [
+        { "label": "Total received", "value": "477", "highlight": false },
+        { "label": "Eligible for review", "value": "425", "highlight": false },
+        { "label": "Initially selected (10 SCFS, 23 GC)", "value": "33", "highlight": false },
+        { "label": "Retained post-budget review", "value": "27", "highlight": true }
+      ],
+      "note_kicker": "WORKING LANGUAGES (425 ELIGIBLE)",
+      "note_body": "English: 275  |  French: 141  |  Portuguese: 9",
+      "note_sub": "55 external evaluators conducted double peer review.",
+      "source_footer": "Source: Research Secretariat 2026 Selection Report, published 16 December 2026."
+    },
+    {
+      "id": "closer",
+      "type": "closing_slate",
+      "start_sec": 63.6,
+      "end_sec": 71.8,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/dusk.jpg"
+      },
+      "org_kicker": "HEMA BROADCAST NETWORK",
+      "headline": "One Africa. One Continent. One Academia.",
+      "footer": "Watch live 24/7 at hema.studio"
+    }
+  ]
+}

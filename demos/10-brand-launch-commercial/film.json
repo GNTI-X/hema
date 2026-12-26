@@ -1,0 +1,37 @@
+{
+  "title": "Ref 15 1:1 Replication - thismacapital-dfba20 (Hema Brand Launch Commercial)",
+  "brand": "Hema",
+  "version": "v1.0.5",
+  "style": "swiss_grid",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.0,
+  "fade_out_s": 0.12,
+  "show_hud": false,
+  "cta": "hema.studio",
+  "segments": [
+    {
+      "module": "brand_launch_commercial",
+      "style": "swiss_grid",
+      "duration_s": 15.0,
+      "transition": "cut",
+      "kicker": "YOUR ONLY MISSION",
+      "headline": "Book your flight.",
+      "subheadline": "You take the flight. We handle the rest.",
+      "badge": "BOOKED",
+      "items": [
+        "demos/10-brand-launch-commercial/assets/mauritius.jpg",
+        "demos/10-brand-launch-commercial/assets/dubai.jpg",
+        "demos/10-brand-launch-commercial/assets/paraguay.jpg"
+      ],
+      "metric_num": 6,
+      "metric_label": "steps settled",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#0B8AE6",
+      "elements": []
+    }
+  ]
+}

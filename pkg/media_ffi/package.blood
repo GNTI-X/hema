@@ -1,0 +1,45 @@
+Package {
+    name: "media_ffi"
+    ffi: Ffi {
+        symbols: ["hema_*"]
+        linux: Link {
+            c_sources: ["csrc/hema_canvas.c", "csrc/hema_encoder.c", "csrc/hema_video_in.c", "csrc/hema_raster_trace.c", "csrc/hema_audio_in.c"]
+            c_flags: [
+                "-O2",
+                "-Wall",
+                "-Wextra",
+                "-Wno-unused-parameter",
+                "-I/usr/include/cairo",
+                "-I/usr/include/glib-2.0",
+                "-I/usr/lib/x86_64-linux-gnu/glib-2.0/include",
+                "-I/usr/include/pixman-1",
+                "-I/usr/include/freetype2",
+                "-I/usr/include/libpng16",
+                "-I/usr/include/pango-1.0",
+                "-I/usr/include/harfbuzz",
+                "-I/usr/include/fribidi",
+                "-I/usr/include/librsvg-2.0",
+                "-I/usr/include/gdk-pixbuf-2.0",
+                "-I/usr/include/wels",
+                "-I/usr/include/vo-aacenc",
+                "-I/usr/include/x86_64-linux-gnu"
+            ]
+            libs: [
+                "pangocairo-1.0",
+                "pango-1.0",
+                "harfbuzz",
+                "fontconfig",
+                "rsvg-2",
+                "gio-2.0",
+                "gdk_pixbuf-2.0",
+                "gobject-2.0",
+                "glib-2.0",
+                "cairo",
+                "openh264",
+                "vo-aacenc",
+                "m"
+            ]
+            ld_flags: ["-pthread"]
+        }
+    }
+}

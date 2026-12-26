@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hema Visual Motion Workbench</title>
+<style>
+  :root { --bg:#090d16; --panel:#111827; --border:#1f2937; --accent:#e11d48; --text:#f8fafc; --muted:#94a3b8; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:Inter,system-ui,sans-serif; }
+  body { background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; }
+  header { height:56px; border-bottom:1px solid var(--border); padding:0 20px; display:flex; align-items:center; justify-content:space-between; background:var(--panel); }
+  .brand { font-weight:800; letter-spacing:1.2px; display:flex; align-items:center; gap:10px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+  .modes { display:flex; gap:8px; }
+  .btn { background:#1e293b; color:var(--text); border:1px solid var(--border); padding:7px 14px; border-radius:8px; cursor:pointer; font-weight:600; font-size:13px; }
+  .btn.active { background:var(--accent); border-color:var(--accent); }
+  main { flex:1; display:grid; grid-template-columns:1fr 320px; overflow:hidden; }
+  .stage { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; gap:16px; }
+  .viewport { width:100%; max-width:920px; aspect-ratio:16/9; background:#000; border-radius:12px; border:1px solid var(--border); overflow:hidden; position:relative; }
+  .viewport img { width:100%; height:100%; object-fit:contain; display:block; }
+  .scrubber { width:100%; max-width:920px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 18px; display:flex; align-items:center; gap:14px; }
+  .scrubber input[type=range] { flex:1; accent-color:var(--accent); }
+  aside { border-left:1px solid var(--border); background:var(--panel); padding:18px; display:flex; flex-direction:column; gap:16px; }
+  h3 { font-size:12px; text-transform:uppercase; letter-spacing:1.4px; color:var(--muted); }
+  .ctrl { display:flex; flex-direction:column; gap:6px; font-size:13px; }
+  .ctrl input[type=range] { accent-color:var(--accent); }
+  .meta { font-size:12px; color:var(--muted); line-height:1.6; border-top:1px solid var(--border); padding-top:12px; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot"></span> HEMA WORKBENCH <span style="font-size:11px;color:var(--muted);font-weight:500;">ZERO CHROMIUM · NATIVE BLOOD</span></div>
+    <div class="modes">
+      <button class="btn active" onclick="setMode('news', this)">Live News</button>
+      <button class="btn" onclick="setMode('apple', this)">Apple Keynote</button>
+      <button class="btn" onclick="setMode('google', this)">Google Kinetic</button>
+      <button class="btn" onclick="setMode('doodle', this)">Whiteboard Doodle</button>
+    </div>
+  </header>
+  <main>
+    <section class="stage">
+      <div class="viewport"><img id="frame" alt="Hema Live Frame" /></div>
+      <div class="scrubber">
+        <button class="btn" id="playBtn" onclick="togglePlay()">Play</button>
+        <input type="range" id="timeSlider" min="0" max="8" step="0.05" value="1.5" oninput="refresh()" />
+        <span id="timeLabel" style="font-variant-numeric:tabular-nums;font-size:13px;min-width:56px;">1.50s</span>
+      </div>
+    </section>
+    <aside>
+      <h3>Semantic #id Overrides</h3>
+      <div class="ctrl">
+        <label>#headline Y Offset: <span id="hlVal">0</span>px</label>
+        <input type="range" id="hlDy" min="-80" max="120" value="0" oninput="refresh()" />
+      </div>
+      <div class="ctrl">
+        <label>#logo X Offset: <span id="logoVal">0</span>px</label>
+        <input type="range" id="logoDx" min="-40" max="320" value="0" oninput="refresh()" />
+      </div>
+      <div class="meta">
+        <div><strong>Frame Latency:</strong> <span id="lat">--</span> ms</div>
+        <div><strong>Engine:</strong> Cairo + Pango + Pure Blood DSP</div>
+        <div><strong>MCP Endpoint:</strong> <code>POST /mcp</code></div>
+      </div>
+    </aside>
+  </main>
+<script>
+  let mode = 'news', playing = false, timer = null;
+  function setMode(m, el) {
+    mode = m;
+    document.querySelectorAll('.modes .btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    refresh();
+  }
+  function refresh() {
+    const t = parseFloat(document.getElementById('timeSlider').value);
+    const hl = document.getElementById('hlDy').value;
+    const lx = document.getElementById('logoDx').value;
+    document.getElementById('timeLabel').textContent = t.toFixed(2) + 's';
+    document.getElementById('hlVal').textContent = hl;
+    document.getElementById('logoVal').textContent = lx;
+    const t0 = performance.now();
+    const img = document.getElementById('frame');
+    img.onload = () => { document.getElementById('lat').textContent = Math.round(performance.now() - t0); };
+    img.src = `/api/frame?mode=${mode}&t=${t.toFixed(2)}&headline_dy=${hl}&logo_dx=${lx}&_=${Date.now()}`;
+  }
+  function togglePlay() {
+    playing = !playing;
+    document.getElementById('playBtn').textContent = playing ? 'Pause' : 'Play';
+    if (playing) {
+      timer = setInterval(() => {
+        const s = document.getElementById('timeSlider');
+        let next = parseFloat(s.value) + 0.1;
+        if (next > 8.0) next = 0.0;
+        s.value = next.toFixed(2);
+        refresh();
+      }, 120);
+    } else {
+      clearInterval(timer);
+    }
+  }
+  refresh();
+</script>
+</body>
+</html>

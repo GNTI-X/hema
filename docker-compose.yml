@@ -1,0 +1,12 @@
+services:
+  hema:
+    build: .
+    container_name: hema-video-engine
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./renders:/app/renders
+      - ./templates:/app/templates
+    environment:
+      - HEMA_WORKBENCH_PORT=8787

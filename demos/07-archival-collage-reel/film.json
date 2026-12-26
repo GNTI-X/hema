@@ -1,0 +1,40 @@
+{
+  "title": "Ref 07 1:1 Replication - lexnlin-038035 (Archival Collage Reel)",
+  "brand": "Hema",
+  "version": "v1.0.5",
+  "style": "paper_ui",
+  "width": 1080,
+  "height": 1920,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.04,
+  "fade_out_s": 0.12,
+  "show_hud": false,
+  "cta": "",
+  "segments": [
+    {
+      "module": "archival_collage_reel",
+      "style": "paper_ui",
+      "duration_s": 14.5,
+      "transition": "cut",
+      "kicker": "draft",
+      "headline": "Hema",
+      "subheadline": "Keep",
+      "badge": "",
+      "items": [
+        "demos/07-archival-collage-reel/assets/plate_vitruvian.jpg",
+        "demos/07-archival-collage-reel/assets/plate_quill_hand.jpg",
+        "demos/07-archival-collage-reel/assets/plate_horse.jpg",
+        "demos/07-archival-collage-reel/assets/plate_sculpted_hand.jpg",
+        "demos/07-archival-collage-reel/assets/plate_ink_dancer.jpg",
+        "demos/07-archival-collage-reel/assets/plate_anatomy.jpg"
+      ],
+      "metric_num": 12,
+      "metric_label": "beats",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#C96A50",
+      "elements": []
+    }
+  ]
+}

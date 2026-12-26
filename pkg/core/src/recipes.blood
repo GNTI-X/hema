@@ -1,0 +1,2736 @@
+namespace core
+
+
+// =========================================================================
+// 1. LIVE NEWS TEMPLATE FACTORY (Static Layer Cache + #id Overrides)
+// =========================================================================
+
+pub fn bake_live_news_static_layer(surf: i32, sc: LiveNewsScene) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let accent = parse_hex_color(sc.accent_hex, 1.0)
+    let accent_glow = parse_hex_color(sc.accent_hex, 0.22)
+
+    // Broadcast dark studio gradient backdrop
+    media_ffi.fill_linear_gradient(
+        surf, 0.0, 0.0, w, h, 0.0,
+        0.0, 0.0, w, h,
+        media_ffi.rgb_u8(10, 14, 24, 1.0),
+        media_ffi.rgb_u8(19, 27, 46, 1.0)
+    )
+    media_ffi.draw_grid(surf, 64.0, 1.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.04))
+    media_ffi.fill_radial_glow(surf, w * 0.82, h * 0.22, 10.0, w * 0.42, accent_glow)
+
+    // Top studio header bar
+    media_ffi.fill_rect(surf, 0.0, 0.0, w, 92.0, 0.0, media_ffi.rgb_u8(7, 10, 18, 0.92))
+    media_ffi.fill_rect(surf, 0.0, 90.0, w, 3.0, 0.0, accent)
+}
+
+pub fn draw_live_news_frame(surf: i32, cached_bg: i32, sc: LiveNewsScene, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let accent = parse_hex_color(sc.accent_hex, 1.0)
+    let white = media_ffi.rgba(1.0, 1.0, 1.0, 1.0)
+    let muted = media_ffi.rgb_u8(186, 198, 218, 1.0)
+    let dark_card = media_ffi.rgb_u8(15, 21, 35, 0.92)
+
+    // Fast static layer blit (zero redundant gradient/grid rasterization!)
+    if cached_bg >= 0 {
+        media_ffi.blit(surf, cached_bg, 0.0, 0.0, 1.0)
+    } else {
+        bake_live_news_static_layer(surf, sc)
+    }
+
+    // #logo (supports semantic override logo_dx / logo_dy)
+    let lx = 68.0 + sc.overrides.logo_dx
+    let ly = 24.0 + sc.overrides.logo_dy
+    let pulse = 0.6 + 0.4 * sin_f64(t_s * 6.0)
+    media_ffi.fill_circle(surf, lx + 14.0, ly + 22.0, 9.0, media_ffi.rgba(accent.r, accent.g, accent.b, pulse))
+    media_ffi.draw_text(surf, sc.brand, "Sans Bold 22", lx + 36.0, ly + 8.0, 500.0, 0, white, 2.0, 0.3)
+
+    // Broadcast clock pill top-right
+    let sec_i = t_s.to_i32()
+    let clock_str = "LIVE  00:0${sec_i}"
+    media_ffi.fill_rect(surf, w - 240.0, 22.0, 180.0, 44.0, 8.0, accent)
+    media_ffi.draw_text(surf, clock_str, "Sans Bold 17", w - 225.0, 32.0, 160.0, 1, white, 1.5, 0.0)
+
+    // Left main story column + Right key-points broadcast card
+    let enter = ease_out_cubic(clamp_f64(t_s / 0.65, 0.0, 1.0))
+    let slide_x = lerp(-90.0, 0.0, enter)
+
+    // Category badge
+    let badge_y = 148.0 + sc.overrides.headline_dy
+    media_ffi.fill_rect(surf, 68.0 + slide_x, badge_y, 260.0, 44.0, 6.0, accent)
+    media_ffi.draw_text(surf, sc.category_tag, "Sans Bold 17", 86.0 + slide_x, badge_y + 10.0, 230.0, 0, white, 2.2, 0.0)
+
+    // #headline (supports semantic override headline_dy & headline_size)
+    let hl_size = if sc.overrides.headline_size > 0 { sc.overrides.headline_size } else { 44 }
+    let hl_font = "Sans Bold ${hl_size}"
+    media_ffi.draw_text(surf, sc.headline, hl_font, 68.0 + slide_x, badge_y + 66.0, w * 0.56, 0, white, -0.5, 0.45)
+
+    // Subhead
+    let sub_a = ease_out_cubic(clamp_f64((t_s - 0.25) / 0.55, 0.0, 1.0))
+    media_ffi.draw_text(
+        surf, sc.subhead, "Sans 22",
+        68.0 + slide_x * 0.5, badge_y + 245.0, w * 0.54, 0,
+        media_ffi.rgba(muted.r, muted.g, muted.b, sub_a), 0.2, 0.25
+    )
+
+    // Right studio key-facts briefing card
+    let card_x = w * 0.64
+    let card_w = w * 0.31
+    let card_enter = spring_eval(t_s - 0.35, 160.0, 18.0)
+    let card_y = 152.0 + lerp(60.0, 0.0, card_enter)
+    media_ffi.fill_rect(surf, card_x, card_y, card_w, 590.0, 18.0, dark_card)
+    media_ffi.stroke_rect(surf, card_x, card_y, card_w, 590.0, 18.0, 2.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.14))
+    media_ffi.fill_rect(surf, card_x + 28.0, card_y + 28.0, 72.0, 5.0, 2.5, accent)
+    media_ffi.draw_text(surf, "KEY BRIEFING POINTS", "Sans Bold 16", card_x + 28.0, card_y + 46.0, card_w - 56.0, 0, accent, 1.8, 0.0)
+
+    let bullets = [sc.bullet_1.clone(), sc.bullet_2.clone(), sc.bullet_3.clone()]
+    let bi: i32 = 0
+    while bi < 3 {
+        let bp = ease_out_cubic(stagger_progress(t_s, bi, 0.75, 0.45, 0.55))
+        let by = card_y + 106.0 + bi.to_f64() * 148.0 + lerp(28.0, 0.0, bp)
+        media_ffi.fill_rect(surf, card_x + 28.0, by, card_w - 56.0, 126.0, 12.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.05 * bp))
+        media_ffi.fill_rect(surf, card_x + 28.0, by, 5.0, 126.0, 2.5, media_ffi.rgba(accent.r, accent.g, accent.b, bp))
+        media_ffi.draw_text(
+            surf, bullets[bi.to_u64()], "Sans 17",
+            card_x + 48.0, by + 18.0, card_w - 92.0, 0,
+            media_ffi.rgba(1.0, 1.0, 1.0, bp), 0.1, 0.0
+        )
+        bi = bi + 1
+    }
+
+    // #lower_third broadcast bar (supports lower_third_dy override)
+    let lt_p = ease_out_cubic(clamp_f64((t_s - 0.18) / 0.5, 0.0, 1.0))
+    let lt_y = h - 188.0 + sc.overrides.lower_third_dy + lerp(90.0, 0.0, lt_p)
+    media_ffi.fill_rect(surf, 68.0, lt_y, w * 0.55, 76.0, 12.0, media_ffi.rgb_u8(12, 18, 32, 0.94))
+    media_ffi.fill_rect(surf, 68.0, lt_y, 8.0, 76.0, 4.0, accent)
+    media_ffi.draw_text(surf, sc.source_credit, "Sans Bold 16", 94.0, lt_y + 24.0, w * 0.5, 0, muted, 1.6, 0.0)
+
+    // Bottom live scrolling news ticker (can be hidden via override)
+    if !sc.overrides.hide_ticker {
+        let tk_y = h - 78.0
+        media_ffi.fill_rect(surf, 0.0, tk_y, w, 78.0, 0.0, media_ffi.rgb_u8(8, 12, 22, 0.98))
+        media_ffi.fill_rect(surf, 0.0, tk_y, w, 3.0, 0.0, accent)
+        media_ffi.save(surf)
+        media_ffi.clip_rect(surf, 220.0, tk_y, w - 220.0, 78.0, 0.0)
+        let scroll_x = w - (t_s * 240.0)
+        media_ffi.draw_text(surf, sc.ticker_text, "Sans Bold 20", scroll_x, tk_y + 23.0, 8000.0, 0, white, 1.0, 0.0)
+        media_ffi.restore(surf)
+
+        media_ffi.fill_rect(surf, 0.0, tk_y, 210.0, 78.0, 0.0, accent)
+        media_ffi.draw_text(surf, "BREAKING", "Sans Bold 19", 24.0, tk_y + 24.0, 180.0, 1, white, 2.0, 0.0)
+    }
+}
+
+pub fn render_live_news_mp4(sc: LiveNewsScene, out_path: str) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, sc.supersample)?
+    let bg_cache = media_ffi.create_surface(sc.width, sc.height, sc.supersample)?
+    bake_live_news_static_layer(bg_cache, sc)
+
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 6000, true)?
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_live_news_frame(surf, bg_cache, sc, t_s)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    // Synthesize broadcast news stinger + subtle studio underscore
+    let abuf = create_audio_buffer(sc.duration_s)
+    mix_news_stinger(mut abuf, 0.12, 0.55)
+    mix_whoosh(mut abuf, 0.35, 0.45, 0.22)
+    mix_ui_click(mut abuf, 0.78, 0.28)
+    mix_ui_click(mut abuf, 1.23, 0.28)
+    mix_ui_click(mut abuf, 1.68, 0.28)
+    mix_ambient_pad(mut abuf, 110.0, 0.08)
+    let rms = master_normalize_lufs(mut abuf, 0.16)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(bg_cache)
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+// =========================================================================
+// 2. PREMIUM PRODUCT LAUNCH STYLE PACKS (Apple Keynote / Google Kinetic / Dark SaaS)
+// =========================================================================
+
+pub fn draw_launch_frame(surf: i32, sc: LaunchScene, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let accent = parse_hex_color(sc.accent_hex, 1.0)
+    let is_light = sc.pack == "google_kinetic" || sc.pack == "editorial_minimal"
+
+    let bg0 = if sc.pack == "google_kinetic" {
+        media_ffi.rgb_u8(248, 250, 252, 1.0)
+    } else if sc.pack == "editorial_minimal" {
+        media_ffi.rgb_u8(247, 244, 238, 1.0)
+    } else if sc.pack == "dark_saas_studio" {
+        media_ffi.rgb_u8(9, 12, 20, 1.0)
+    } else {
+        media_ffi.rgb_u8(4, 5, 8, 1.0) // apple_keynote obsidian
+    }
+
+    let fg = if is_light { media_ffi.rgb_u8(15, 23, 42, 1.0) } else { media_ffi.rgba(1.0, 1.0, 1.0, 1.0) }
+    let fg_muted = if is_light { media_ffi.rgb_u8(71, 85, 105, 1.0) } else { media_ffi.rgb_u8(161, 174, 196, 1.0) }
+
+    media_ffi.clear(surf, bg0)
+
+    if sc.pack == "dark_saas_studio" {
+        media_ffi.draw_grid(surf, 56.0, 1.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.045))
+    }
+
+    // Subtle cinema spotlight glow
+    let glow_x = w * (0.5 + 0.14 * sin_f64(t_s * 0.8))
+    let glow_y = h * (0.42 + 0.08 * cos_f64(t_s * 0.6))
+    media_ffi.fill_radial_glow(surf, glow_x, glow_y, 20.0, w * 0.45, media_ffi.rgba(accent.r, accent.g, accent.b, if is_light { 0.12 } else { 0.24 }))
+
+    // 4-Beat Product Launch Choreography (0..2.2 Hero, 2.2..5.0 Features, 5.0..6.6 Metric Slam, 6.6..end CTA)
+    if t_s < 2.2 {
+        // BEAT 1: Hero Title & Product Reveal
+        let p = spring_eval(t_s - 0.15, 140.0, 18.0)
+        let exit_a = 1.0 - smoothstep(1.85, 2.18, t_s)
+        let scale_z = lerp(0.92, 1.0, clamp_f64(p, 0.0, 1.06))
+
+        media_ffi.save(surf)
+        media_ffi.translate(surf, w * 0.5, h * 0.48)
+        media_ffi.scale(surf, scale_z, scale_z)
+
+        // Google Kinetic multi-color morphing pill OR Apple Keynote hairline badge
+        if sc.pack == "google_kinetic" {
+            let pill_w = lerp(120.0, 340.0, ease_out_back(clamp_f64(t_s / 0.6, 0.0, 1.0)))
+            media_ffi.fill_rect(surf, -pill_w * 0.5, -185.0, pill_w, 50.0, 25.0, media_ffi.rgba(accent.r, accent.g, accent.b, exit_a))
+            media_ffi.draw_text(surf, "INTRODUCING", "Sans Bold 17", -140.0, -171.0, 280.0, 1, media_ffi.rgba(1.0, 1.0, 1.0, exit_a), 3.0, 0.0)
+            // Google-style playful floating color dots
+            let dot_colors = [media_ffi.rgb_u8(37, 99, 235, exit_a), media_ffi.rgb_u8(220, 38, 38, exit_a), media_ffi.rgb_u8(234, 179, 8, exit_a), media_ffi.rgb_u8(22, 163, 74, exit_a)]
+            let di: u64 = 0
+            while di < 4 {
+                let ang = t_s * 1.4 + di.to_f64() * HALF_PI
+                media_ffi.fill_circle(surf, cos_f64(ang) * 440.0, sin_f64(ang) * 190.0, 14.0, dot_colors[di])
+                di = di + 1
+            }
+        } else {
+            media_ffi.stroke_rect(surf, -135.0, -176.0, 270.0, 42.0, 21.0, 1.5, media_ffi.rgba(accent.r, accent.g, accent.b, 0.85 * exit_a))
+            media_ffi.draw_text(surf, "INTRODUCING", "Sans Bold 15", -135.0, -165.0, 270.0, 1, media_ffi.rgba(accent.r, accent.g, accent.b, exit_a), 3.8, 0.0)
+        }
+
+        // Giant hero display title
+        let title_y = lerp(42.0, -90.0, clamp_f64(p, 0.0, 1.0))
+        media_ffi.draw_text(
+            surf, sc.product_name, "Sans Bold 86",
+            -w * 0.45, title_y, w * 0.9, 1,
+            media_ffi.rgba(fg.r, fg.g, fg.b, exit_a), -2.0, if is_light { 0.0 } else { 0.4 }
+        )
+
+        // Tagline
+        let tag_p = ease_out_cubic(clamp_f64((t_s - 0.52) / 0.55, 0.0, 1.0))
+        media_ffi.draw_text(
+            surf, sc.tagline, "Sans 30",
+            -w * 0.42, 42.0 + lerp(28.0, 0.0, tag_p), w * 0.84, 1,
+            media_ffi.rgba(fg_muted.r, fg_muted.g, fg_muted.b, tag_p * exit_a), 0.5, 0.0
+        )
+
+        // Specular light sweep bar
+        let sweep_x = lerp(-w * 0.5, w * 0.5, smoothstep(0.6, 1.7, t_s))
+        media_ffi.fill_rect(surf, sweep_x, 118.0, 180.0, 4.0, 2.0, media_ffi.rgba(accent.r, accent.g, accent.b, 0.85 * exit_a))
+        media_ffi.restore(surf)
+    } else if t_s < 5.0 {
+        // BEAT 2: 3-Card Kinetic Feature Showcase (card_stack / deck_deal_flyin)
+        let lt = t_s - 2.2
+        let exit_a = 1.0 - smoothstep(4.65, 4.98, t_s)
+        media_ffi.draw_text(
+            surf, "${sc.product_name} ARCHITECTURE", "Sans Bold 22",
+            80.0, 76.0, w - 160.0, 0,
+            media_ffi.rgba(accent.r, accent.g, accent.b, exit_a), 3.0, 0.0
+        )
+
+        let titles = [sc.feature_1_title.clone(), sc.feature_2_title.clone(), sc.feature_3_title.clone()]
+        let descs = [sc.feature_1_desc.clone(), sc.feature_2_desc.clone(), sc.feature_3_desc.clone()]
+        let card_colors = [
+            accent,
+            if sc.pack == "google_kinetic" { media_ffi.rgb_u8(22, 163, 74, 1.0) } else { media_ffi.rgb_u8(99, 102, 241, 1.0) },
+            if sc.pack == "google_kinetic" { media_ffi.rgb_u8(234, 179, 8, 1.0) } else { media_ffi.rgb_u8(14, 165, 233, 1.0) }
+        ]
+
+        let card_w = (w - 220.0) / 3.0
+        let ci: i32 = 0
+        while ci < 3 {
+            let cp = spring_eval(lt - ci.to_f64() * 0.28, 180.0, 17.0)
+            let cx = 80.0 + ci.to_f64() * (card_w + 30.0)
+            let cy = 190.0 + lerp(140.0, 0.0, clamp_f64(cp, 0.0, 1.05))
+            let card_bg = if is_light { media_ffi.rgba(1.0, 1.0, 1.0, 0.96 * exit_a) } else { media_ffi.rgb_u8(18, 23, 36, 0.92 * exit_a) }
+            let border_c = if is_light { media_ffi.rgb_u8(226, 232, 240, exit_a) } else { media_ffi.rgba(1.0, 1.0, 1.0, 0.14 * exit_a) }
+
+            media_ffi.fill_rect(surf, cx, cy, card_w, 640.0, 26.0, card_bg)
+            media_ffi.stroke_rect(surf, cx, cy, card_w, 640.0, 26.0, 2.0, border_c)
+
+            let cc = card_colors[ci.to_u64()]
+            media_ffi.fill_rect(surf, cx + 36.0, cy + 40.0, 74.0, 74.0, 20.0, media_ffi.rgba(cc.r, cc.g, cc.b, 0.18 * exit_a))
+            media_ffi.draw_text(surf, "0${ci + 1}", "Sans Bold 28", cx + 36.0, cy + 56.0, 74.0, 1, media_ffi.rgba(cc.r, cc.g, cc.b, exit_a), 0.0, 0.0)
+
+            media_ffi.draw_text(surf, titles[ci.to_u64()], "Sans Bold 30", cx + 36.0, cy + 158.0, card_w - 72.0, 0, media_ffi.rgba(fg.r, fg.g, fg.b, exit_a), -0.5, 0.0)
+            media_ffi.draw_text(surf, descs[ci.to_u64()], "Sans 21", cx + 36.0, cy + 286.0, card_w - 72.0, 0, media_ffi.rgba(fg_muted.r, fg_muted.g, fg_muted.b, exit_a), 0.1, 0.0)
+
+            // Animated bottom progress bar inside each card
+            let bar_p = ease_out_cubic(clamp_f64((lt - ci.to_f64() * 0.28 - 0.3) / 0.7, 0.0, 1.0))
+            media_ffi.fill_rect(surf, cx + 36.0, cy + 560.0, (card_w - 72.0) * bar_p, 8.0, 4.0, media_ffi.rgba(cc.r, cc.g, cc.b, exit_a))
+            ci = ci + 1
+        }
+    } else if t_s < 6.6 {
+        // BEAT 3: Hero Metric Impact Slam (with Game Feel micro-shake!)
+        let lt = t_s - 5.0
+        let exit_a = 1.0 - smoothstep(6.25, 6.58, t_s)
+        let sp = spring_eval(lt, 240.0, 16.0)
+        let sx = screen_shake_x(lt, 0.06, 9.0, 9.5)
+        let sy = screen_shake_y(lt, 0.06, 7.0, 9.5)
+
+        media_ffi.save(surf)
+        media_ffi.translate(surf, w * 0.5 + sx, h * 0.46 + sy)
+        let sc_m = lerp(0.65, 1.0, clamp_f64(sp, 0.0, 1.08))
+        media_ffi.scale(surf, sc_m, sc_m)
+        media_ffi.draw_text(surf, sc.metric_big, "Sans Bold 170", -460.0, -145.0, 920.0, 1, media_ffi.rgba(accent.r, accent.g, accent.b, exit_a), -4.0, if is_light { 0.0 } else { 0.35 })
+        media_ffi.draw_text(surf, sc.metric_label, "Sans Bold 24", -520.0, 115.0, 1040.0, 1, media_ffi.rgba(fg.r, fg.g, fg.b, exit_a), 3.2, 0.0)
+        media_ffi.restore(surf)
+    } else {
+        // BEAT 4: Clean Keynote Outro & CTA
+        let lt = t_s - 6.6
+        let p = ease_out_cubic(clamp_f64(lt / 0.55, 0.0, 1.0))
+        media_ffi.draw_text(surf, sc.product_name, "Sans Bold 72", 0.0, h * 0.36 + lerp(30.0, 0.0, p), w, 1, media_ffi.rgba(fg.r, fg.g, fg.b, p), -1.5, 0.0)
+        media_ffi.fill_rect(surf, w * 0.5 - 190.0, h * 0.54, 380.0, 68.0, 34.0, media_ffi.rgba(accent.r, accent.g, accent.b, p))
+        media_ffi.draw_text(surf, sc.cta_url, "Sans Bold 26", w * 0.5 - 190.0, h * 0.54 + 16.0, 380.0, 1, media_ffi.rgba(1.0, 1.0, 1.0, p), 1.5, 0.0)
+    }
+}
+
+pub fn render_launch_mp4(sc: LaunchScene, out_path: str) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, sc.supersample)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 6500, true)?
+
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_launch_frame(surf, sc, t_s)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    // Procedural Launch Sound Design synced to exact beat timestamps
+    let abuf = create_audio_buffer(sc.duration_s)
+    if sc.pack == "google_kinetic" {
+        mix_ui_click(mut abuf, 0.15, 0.45)
+        mix_whoosh(mut abuf, 2.05, 0.35, 0.32)
+        mix_ui_click(mut abuf, 2.25, 0.42)
+        mix_ui_click(mut abuf, 2.53, 0.42)
+        mix_ui_click(mut abuf, 2.81, 0.42)
+        mix_sub_hit(mut abuf, 5.02, 140.0, 0.75, 0.55)
+        mix_whoosh(mut abuf, 6.45, 0.35, 0.28)
+        mix_ambient_pad(mut abuf, 146.83, 0.07)
+    } else {
+        mix_sub_hit(mut abuf, 0.15, 115.0, 1.1, 0.65)
+        mix_whoosh(mut abuf, 2.05, 0.42, 0.28)
+        mix_ui_click(mut abuf, 2.25, 0.32)
+        mix_ui_click(mut abuf, 2.53, 0.32)
+        mix_ui_click(mut abuf, 2.81, 0.32)
+        mix_sub_hit(mut abuf, 5.02, 125.0, 1.2, 0.78)
+        mix_whoosh(mut abuf, 6.45, 0.40, 0.26)
+        mix_ambient_pad(mut abuf, 98.0, 0.09)
+    }
+    let rms = master_normalize_lufs(mut abuf, 0.17)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+// =========================================================================
+// 3. NATIVE WHITEBOARD DOODLE ENGINE (Auto Hand Rig + Velocity Marker Audio)
+// =========================================================================
+
+pub fn compile_doodle_scene_timeline(sc: DoodleScene) -> DoodleTimeline {
+    let is_chalk = sc.surface == "chalkboard"
+    let ink = if is_chalk { media_ffi.rgb_u8(245, 245, 240, 0.96) } else { media_ffi.rgb_u8(20, 26, 38, 0.96) }
+    let accent = parse_hex_color(sc.accent_hex, 0.96)
+    let board_bg = if is_chalk {
+        media_ffi.rgb_u8(27, 42, 36, 1.0)
+    } else if sc.surface == "kraft" {
+        media_ffi.rgb_u8(236, 224, 200, 1.0)
+    } else {
+        media_ffi.rgb_u8(249, 250, 252, 1.0)
+    }
+
+    let strokes: Vec<DoodleStroke> = Vec.new()
+
+    if sc.step_1_icon == "mountain" || sc.step_2_icon == "dna" {
+        // Complex organic smooth-curve showcase: Alpine Mountain Range + 3D DNA Double Helix!
+        let cobalt = media_ffi.rgb_u8(29, 78, 216, 0.96)
+        let emerald = media_ffi.rgb_u8(16, 145, 102, 0.96)
+        let amber = media_ffi.rgb_u8(234, 88, 12, 0.96)
+
+        // Centered smooth hand-drawn title + curved Bezier flourish underline
+        append_stroke_text(mut strokes, sc.title, 565.0, 88.0, 66.0, 7.2, ink)
+        append_cubic_bezier(mut strokes, 520.0, 178.0, 820.0, 162.0, 1100.0, 192.0, 1400.0, 176.0, 28, 6.0, accent)
+
+        // Left canvas: Organic curved Alpine Mountain Range with snowline, winding river, sun & clouds
+        append_doodle_mountain_range(mut strokes, 110.0, 240.0, 920.0, 620.0, ink, cobalt, amber)
+        append_stroke_text(mut strokes, sc.step_1_label, 345.0, 910.0, 36.0, 5.2, ink)
+
+        // Smooth curved divider wave
+        append_cubic_bezier(mut strokes, 1110.0, 260.0, 1085.0, 460.0, 1135.0, 680.0, 1110.0, 880.0, 24, 3.2, media_ffi.rgba(0.1, 0.14, 0.22, 0.22))
+
+        // Right canvas: Sinusoidal 3D DNA Double Helix with curved A-T / G-C base pairs
+        append_doodle_dna_helix(mut strokes, 1480.0, 240.0, 620.0, 155.0, 2.25, cobalt, accent, emerald, amber)
+        append_stroke_text(mut strokes, sc.step_2_label, 1340.0, 910.0, 36.0, 5.2, ink)
+    } else {
+        // Classic 3-step whiteboard diagram
+        append_stroke_text(mut strokes, sc.title, 260.0, 120.0, 72.0, 7.5, ink)
+        append_cubic_bezier(mut strokes, 250.0, 212.0, 720.0, 202.0, 1200.0, 220.0, 1660.0, 215.0, 24, 6.0, accent)
+
+        append_doodle_box(mut strokes, 120.0, 330.0, 440.0, 420.0, 6.0, ink)
+        append_doodle_icon(mut strokes, sc.step_1_icon, 340.0, 480.0, 150.0, 6.5, accent)
+        append_stroke_text(mut strokes, sc.step_1_label, 165.0, 635.0, 36.0, 5.2, ink)
+
+        append_doodle_arrow(mut strokes, 580.0, 540.0, 720.0, 540.0, 6.0, accent)
+
+        append_doodle_box(mut strokes, 740.0, 330.0, 440.0, 420.0, 6.0, ink)
+        append_doodle_icon(mut strokes, sc.step_2_icon, 960.0, 480.0, 150.0, 6.5, accent)
+        append_stroke_text(mut strokes, sc.step_2_label, 785.0, 635.0, 36.0, 5.2, ink)
+
+        append_doodle_arrow(mut strokes, 1200.0, 540.0, 1340.0, 540.0, 6.0, accent)
+
+        append_doodle_box(mut strokes, 1360.0, 330.0, 440.0, 420.0, 6.0, ink)
+        append_doodle_icon(mut strokes, sc.step_3_icon, 1580.0, 480.0, 150.0, 6.5, accent)
+        append_stroke_text(mut strokes, sc.step_3_label, 1405.0, 635.0, 36.0, 5.2, ink)
+    }
+
+    // 5. Optional automatic felt eraser swipe at end
+    if sc.erase_at_end {
+        append_erase_swipe(mut strokes, sc.width.to_f64(), sc.height.to_f64(), board_bg)
+    }
+
+    build_doodle_timeline(move strokes, sc.draw_speed_px_s, 0.35)
+}
+
+pub fn draw_doodle_frame(surf: i32, sc: DoodleScene, tl: DoodleTimeline, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let is_chalk = sc.surface == "chalkboard"
+    let board_bg = if is_chalk {
+        media_ffi.rgb_u8(27, 42, 36, 1.0)
+    } else if sc.surface == "kraft" {
+        media_ffi.rgb_u8(236, 224, 200, 1.0)
+    } else {
+        media_ffi.rgb_u8(249, 250, 252, 1.0)
+    }
+
+    // Board background + subtle studio whiteboard reflection & frame
+    media_ffi.clear(surf, board_bg)
+    if !is_chalk {
+        media_ffi.draw_grid(surf, 48.0, 0.8, media_ffi.rgba(0.08, 0.14, 0.25, 0.04))
+        media_ffi.fill_radial_glow(surf, w * 0.28, h * 0.16, 10.0, w * 0.55, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+    }
+    media_ffi.stroke_rect(surf, 18.0, 18.0, w - 36.0, h - 36.0, 14.0, 8.0, media_ffi.rgb_u8(180, 188, 200, 0.55))
+
+    // Draw all completed strokes + active partial stroke
+    let i: u64 = 0
+    while i < tl.strokes.len() {
+        let st = tl.strokes[i]
+        if t_s >= st.end_s {
+            media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+        } else if t_s > st.start_s {
+            let p = clamp_f64((t_s - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+            let eased_p = lerp(p, ease_in_out_cubic(p), 0.28)
+            media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, eased_p * st.total_len)
+        }
+        i = i + 1
+    }
+
+    // Draw photorealistic studio cutout PNG hand (with procedural fallback if asset missing)
+    let kin = sample_doodle_kinematics(tl, t_s)
+    if kin.hand_visible {
+        if kin.is_erasing {
+            let spr = media_ffi.load_png("assets/hands/eraser_hand_right.png")
+            if spr < 0 {
+                spr = media_ffi.load_png("assets/hands/eraser_hand_right.png")
+            }
+            if spr >= 0 {
+                media_ffi.draw_doodle_hand_png(surf, spr, kin.nib_x, kin.nib_y, 300.0, 273.0, kin.angle_rad, kin.lift_progress, 0.72)
+            } else {
+                media_ffi.draw_doodle_hand(surf, kin.nib_x, kin.nib_y, kin.angle_rad, kin.lift_progress, 0, 1)
+            }
+        } else {
+            let spr = media_ffi.load_png("assets/hands/marker_hand_right.png")
+            if spr < 0 {
+                spr = media_ffi.load_png("assets/hands/marker_hand_right.png")
+            }
+            if spr >= 0 {
+                media_ffi.draw_doodle_hand_png(surf, spr, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78)
+            } else {
+                let tool_type = if is_chalk { 1 } else { 0 }
+                media_ffi.draw_doodle_hand(surf, kin.nib_x, kin.nib_y, kin.angle_rad, kin.lift_progress, tool_type, 0)
+            }
+        }
+    }
+}
+
+pub fn render_doodle_mp4(sc: DoodleScene, out_path: str) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let tl = compile_doodle_scene_timeline(sc)
+    let dur_s = tl.total_dur_s
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 6000, true)?
+
+    let total_frames = (dur_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_doodle_frame(surf, sc, tl, t_s)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    // 48 kHz velocity-coupled marker/chalk/eraser foley audio locked to DoodleTimeline!
+    let abuf = create_audio_buffer(dur_s)
+    let is_chalk = sc.surface == "chalkboard"
+    mix_doodle_foley(mut abuf, tl, sc.squeak_amount, is_chalk)
+    let rms = master_normalize_lufs(mut abuf, 0.055)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+pub fn render_svg_doodle_mp4(
+    svg_xml: str,
+    title: str,
+    left_handed: bool,
+    out_path: str
+) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let ink = media_ffi.rgb_u8(20, 26, 38, 0.96)
+    let accent = media_ffi.rgb_u8(220, 38, 38, 0.96)
+    let cobalt = media_ffi.rgb_u8(29, 78, 216, 0.96)
+    let board_bg = media_ffi.rgb_u8(249, 250, 252, 1.0)
+
+    let strokes: Vec<DoodleStroke> = Vec.new()
+    append_stroke_text(mut strokes, title, 480.0, 76.0, 62.0, 7.0, ink)
+    append_cubic_bezier(mut strokes, 440.0, 162.0, 800.0, 148.0, 1120.0, 174.0, 1480.0, 160.0, 26, 5.5, accent)
+
+    let parsed = append_svg_document_paths(mut strokes, svg_xml, 510.0, 210.0, 1.5, 6.2, cobalt)
+    if parsed == 0 {
+        append_svg_path(mut strokes, svg_xml, 510.0, 210.0, 1.5, 6.2, cobalt)
+    }
+
+    let tl = build_doodle_timeline(move strokes, 1250.0, 0.35)
+    let dur_s = tl.total_dur_s
+    let surf = media_ffi.create_surface(1920, 1080, 1)?
+    let enc = media_ffi.open_encoder(out_path, 1920, 1080, 60, 6000, true)?
+
+    let total_frames = (dur_s * 60.0).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / 60.0
+        media_ffi.clear(surf, board_bg)
+        media_ffi.draw_grid(surf, 48.0, 0.8, media_ffi.rgba(0.08, 0.14, 0.25, 0.04))
+        media_ffi.fill_radial_glow(surf, 1920.0 * 0.28, 1080.0 * 0.16, 10.0, 1920.0 * 0.55, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+        media_ffi.stroke_rect(surf, 18.0, 18.0, 1920.0 - 36.0, 1080.0 - 36.0, 14.0, 8.0, media_ffi.rgb_u8(180, 188, 200, 0.55))
+
+        let i: u64 = 0
+        while i < tl.strokes.len() {
+            let st = tl.strokes[i]
+            if t_s >= st.end_s {
+                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+            } else if t_s > st.start_s {
+                let p = clamp_f64((t_s - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                let eased_p = lerp(p, ease_in_out_cubic(p), 0.28)
+                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, eased_p * st.total_len)
+            }
+            i = i + 1
+        }
+
+        let kin = sample_doodle_kinematics(tl, t_s)
+        if kin.hand_visible {
+            let spr = media_ffi.load_png("assets/hands/marker_hand_right.png")
+            if spr >= 0 {
+                media_ffi.draw_doodle_hand_png_ex(surf, spr, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, left_handed)
+            }
+        }
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(dur_s)
+    mix_doodle_foley(mut abuf, tl, 0.16, false)
+    let rms = master_normalize_lufs(mut abuf, 0.055)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: 1920, height: 1080, fps: 60,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+pub fn render_image_doodle_mp4(
+    img_path: str,
+    title: str,
+    color_reveal: bool,
+    left_handed: bool,
+    out_path: str
+) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let ink = media_ffi.rgb_u8(20, 26, 38, 0.96)
+    let accent = media_ffi.rgb_u8(220, 38, 38, 0.96)
+    let board_bg = media_ffi.rgb_u8(249, 250, 252, 1.0)
+
+    // Stage bounds beneath title header
+    let stage_x = 180.0
+    let stage_y = 205.0
+    let stage_w = 1560.0
+    let stage_h = 810.0
+
+    let rh = media_ffi.raster_open(img_path, stage_x, stage_y, stage_w, stage_h, 105)
+    if rh < 0 {
+        fail .RenderFailed
+    }
+
+    let strokes: Vec<DoodleStroke> = Vec.new()
+    if !title.is_empty() {
+        append_stroke_text(mut strokes, title, 470.0, 68.0, 58.0, 6.8, ink)
+        append_cubic_bezier(mut strokes, 440.0, 152.0, 800.0, 140.0, 1120.0, 162.0, 1480.0, 150.0, 26, 5.2, accent)
+    }
+
+    let n_traced = media_ffi.raster_stroke_count(rh)
+    let sum_len = 0.0
+    let si: i32 = 0
+    while si < n_traced {
+        let pts = media_ffi.raster_get_stroke(rh, si)
+        if pts.len() >= 4 {
+            let s_len = 0.0
+            let k: u64 = 2
+            while k + 1 < pts.len() {
+                let dx = pts[k] - pts[k - 2]
+                let dy = pts[k + 1] - pts[k - 1]
+                s_len = s_len + sqrt_f64(dx * dx + dy * dy)
+                k = k + 2
+            }
+            if s_len > 1.0 {
+                sum_len = sum_len + s_len
+                strokes.push(DoodleStroke {
+                    pts_xy: move pts,
+                    total_len: s_len,
+                    stroke_w: 3.4,
+                    color: ink,
+                    start_s: 0.0,
+                    end_s: 0.0,
+                    is_eraser: false,
+                })
+            }
+        }
+        si = si + 1
+    }
+    let draw_speed = max_f64(1500.0, sum_len / 6.8)
+    let tl = build_doodle_timeline(move strokes, draw_speed, 0.30)
+
+    let sketch_end_s = tl.total_dur_s
+    let reveal_dur_s = if color_reveal { 1.85 } else { 0.0 }
+    let hold_dur_s = 1.25
+    let dur_s = sketch_end_s + reveal_dur_s + hold_dur_s
+
+    let surf = media_ffi.create_surface(1920, 1080, 1)?
+    let enc = media_ffi.open_encoder(out_path, 1920, 1080, 60, 6500, true)?
+
+    let total_frames = (dur_s * 60.0).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / 60.0
+        media_ffi.clear(surf, board_bg)
+        media_ffi.draw_grid(surf, 48.0, 0.8, media_ffi.rgba(0.08, 0.14, 0.25, 0.04))
+        media_ffi.fill_radial_glow(surf, 1920.0 * 0.28, 1080.0 * 0.16, 10.0, 1920.0 * 0.55, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+        media_ffi.stroke_rect(surf, 18.0, 18.0, 1920.0 - 36.0, 1080.0 - 36.0, 14.0, 8.0, media_ffi.rgb_u8(180, 188, 200, 0.55))
+
+        // Phase 2: Diagonal color-reveal wash underneath the ink strokes
+        let reveal_p = 0.0
+        if color_reveal && t_s > sketch_end_s {
+            reveal_p = ease_in_out_cubic(clamp_f64((t_s - sketch_end_s) / reveal_dur_s, 0.0, 1.0))
+            media_ffi.raster_draw_color_reveal(surf, rh, reveal_p, 1.0)
+        }
+
+        // Phase 1: Crisp studio ink outlines (fade slightly to 0.35 once full color settles so original art shines)
+        let ink_fade = if color_reveal && reveal_p > 0.0 {
+            lerp(1.0, 0.32, smoothstep(0.35, 1.0, reveal_p))
+        } else {
+            1.0
+        }
+
+        let i: u64 = 0
+        while i < tl.strokes.len() {
+            let st = tl.strokes[i]
+            // Keep title & underline at full opacity (first few strokes above stage_y)
+            let is_header = st.pts_xy.len() >= 2 && st.pts_xy[1] < 185.0
+            let col = if is_header {
+                st.color
+            } else {
+                media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink_fade)
+            }
+            if t_s >= st.end_s {
+                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+            } else if t_s > st.start_s {
+                let p = clamp_f64((t_s - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                let eased_p = lerp(p, ease_in_out_cubic(p), 0.25)
+                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, eased_p * st.total_len)
+            }
+            i = i + 1
+        }
+
+        let spr = media_ffi.load_png("assets/hands/marker_hand_right.png")
+        if t_s <= sketch_end_s {
+            let kin = sample_doodle_kinematics(tl, t_s)
+            if kin.hand_visible && spr >= 0 {
+                media_ffi.draw_doodle_hand_png_ex(surf, spr, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, left_handed)
+            }
+        } else if color_reveal && t_s < sketch_end_s + reveal_dur_s && spr >= 0 {
+            // Smooth diagonal brush sweep hand guiding the color reveal
+            let rp = clamp_f64((t_s - sketch_end_s) / reveal_dur_s, 0.0, 1.0)
+            let hx = lerp(stage_x + 120.0, stage_x + stage_w - 80.0, ease_in_out_cubic(rp))
+            let hy = lerp(stage_y + 120.0, stage_y + stage_h - 100.0, ease_in_out_cubic(rp)) + sin_f64(rp * 18.0) * 95.0
+            let lift = smoothstep(0.88, 1.0, rp)
+            media_ffi.draw_doodle_hand_png_ex(surf, spr, hx, hy, 156.0, 194.0, -0.18, lift, 0.80, left_handed)
+        }
+
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(dur_s)
+    mix_doodle_foley(mut abuf, tl, 0.14, false)
+    if color_reveal {
+        mix_whoosh(mut abuf, sketch_end_s + 0.08, 1.45, 0.14)
+    }
+    let rms = master_normalize_lufs(mut abuf, 0.055)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    media_ffi.raster_close(rh)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: 1920, height: 1080, fps: 60,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+// Multi-board Hybrid Whiteboard Doodle Explainer:
+// Combines classic colored hand-drawn diagrams + raster image-to-doodle with color wash
+// + hybrid finale + native WAV voiceover mixed with 48 kHz velocity-coupled marker foley.
+
+fn fit_doodle_timeline(tl: DoodleTimeline, start_s: f64, target_end_s: f64) -> DoodleTimeline {
+    if tl.strokes.len() == 0 {
+        return DoodleTimeline { strokes: Vec.new(), total_dur_s: target_end_s }
+    }
+    let orig_start = tl.strokes[0].start_s
+    let orig_end = tl.strokes[tl.strokes.len() - 1].end_s
+    let orig_span = max_f64(orig_end - orig_start, 0.001)
+    let want_span = max_f64(target_end_s - start_s, 0.1)
+    let scale = want_span / orig_span
+    let out: Vec<DoodleStroke> = Vec.with_capacity(tl.strokes.len())
+    let i: u64 = 0
+    while i < tl.strokes.len() {
+        let st = tl.strokes[i].clone()
+        st.start_s = start_s + (st.start_s - orig_start) * scale
+        st.end_s = start_s + (st.end_s - orig_start) * scale
+        out.push(move st)
+        i = i + 1
+    }
+    DoodleTimeline { strokes: out, total_dur_s: target_end_s }
+}
+
+pub fn render_doodle_explainer_mp4(
+    img_center_path: str,
+    img_badge_path: str,
+    audio_wav_path: str,
+    out_path: str
+) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let board_bg = media_ffi.rgb_u8(249, 250, 252, 1.0)
+    let ink = media_ffi.rgb_u8(18, 24, 38, 0.96)
+    let slate = media_ffi.rgb_u8(71, 85, 105, 0.92)
+    let cobalt = media_ffi.rgb_u8(29, 78, 216, 0.96)
+    let crimson = media_ffi.rgb_u8(220, 38, 38, 0.96)
+    let emerald = media_ffi.rgb_u8(5, 150, 105, 0.96)
+    let amber = media_ffi.rgb_u8(217, 119, 6, 0.96)
+
+    // Board timing synced to voiceover narration
+    let b1_dur = 11.80
+    let b2_dur = 12.50
+    let b3_dur = 13.90
+    let dur_s = b1_dur + b2_dur + b3_dur
+
+    // =========================================================================
+    // BOARD 1: Classic Colored Hand-Drawn Whiteboard Architecture (0.00 - 11.80s)
+    // =========================================================================
+    let b1_strokes: Vec<DoodleStroke> = Vec.new()
+    append_stroke_text(mut b1_strokes, "HOW HEMA WORKS", 585.0, 74.0, 64.0, 7.2, ink)
+    append_cubic_bezier(mut b1_strokes, 540.0, 160.0, 820.0, 146.0, 1100.0, 170.0, 1380.0, 156.0, 28, 5.5, crimson)
+
+    // Box 1: SCENE JSON
+    append_doodle_box(mut b1_strokes, 120.0, 255.0, 440.0, 470.0, 6.2, cobalt)
+    append_doodle_icon(mut b1_strokes, "chart", 340.0, 425.0, 145.0, 6.5, cobalt)
+    append_stroke_text(mut b1_strokes, "SCENE JSON", 190.0, 568.0, 36.0, 4.8, ink)
+    append_stroke_text(mut b1_strokes, "CLEAN CODE", 232.0, 636.0, 26.0, 3.8, slate)
+
+    // Arrow 1 -> 2
+    append_doodle_arrow(mut b1_strokes, 580.0, 490.0, 720.0, 490.0, 6.2, crimson)
+
+    // Box 2: BLOOD + CAIRO
+    append_doodle_box(mut b1_strokes, 740.0, 255.0, 440.0, 470.0, 6.2, crimson)
+    append_doodle_icon(mut b1_strokes, "lightning", 960.0, 425.0, 145.0, 6.5, crimson)
+    append_stroke_text(mut b1_strokes, "BLOOD + CAIRO", 778.0, 568.0, 34.0, 4.8, ink)
+    append_stroke_text(mut b1_strokes, "NATIVE SPEED", 832.0, 636.0, 26.0, 3.8, slate)
+
+    // Arrow 2 -> 3
+    append_doodle_arrow(mut b1_strokes, 1200.0, 490.0, 1340.0, 490.0, 6.2, emerald)
+
+    // Box 3: NATIVE MP4
+    append_doodle_box(mut b1_strokes, 1360.0, 255.0, 440.0, 470.0, 6.2, emerald)
+    append_doodle_icon(mut b1_strokes, "rocket", 1580.0, 425.0, 145.0, 6.5, emerald)
+    append_stroke_text(mut b1_strokes, "NATIVE MP4", 1432.0, 568.0, 36.0, 4.8, ink)
+    append_stroke_text(mut b1_strokes, "60 FPS + AAC", 1452.0, 636.0, 26.0, 3.8, slate)
+
+    // Bottom callout + accent flourish
+    append_stroke_text(mut b1_strokes, "NO BROWSER. PURE NATIVE VIDEO.", 530.0, 825.0, 36.0, 4.8, cobalt)
+    append_cubic_bezier(mut b1_strokes, 510.0, 892.0, 840.0, 876.0, 1120.0, 904.0, 1410.0, 888.0, 26, 4.8, amber)
+
+    let b1_raw_tl = build_doodle_timeline(move b1_strokes, 1800.0, 0.0)
+    let b1_draw_tl = fit_doodle_timeline(b1_raw_tl, 0.15, 9.55)
+    let b1_er_strokes: Vec<DoodleStroke> = Vec.new()
+    append_erase_swipe(mut b1_er_strokes, 1920.0, 1080.0, board_bg)
+    let b1_er_raw = build_doodle_timeline(move b1_er_strokes, 4200.0, 0.0)
+    let b1_er_tl = fit_doodle_timeline(b1_er_raw, 10.15, 11.55)
+    let b1_all: Vec<DoodleStroke> = Vec.with_capacity(b1_draw_tl.strokes.len() + b1_er_tl.strokes.len())
+    let bi1: u64 = 0
+    while bi1 < b1_draw_tl.strokes.len() {
+        b1_all.push(b1_draw_tl.strokes[bi1].clone())
+        bi1 = bi1 + 1
+    }
+    let bi2: u64 = 0
+    while bi2 < b1_er_tl.strokes.len() {
+        b1_all.push(b1_er_tl.strokes[bi2].clone())
+        bi2 = bi2 + 1
+    }
+    let b1_tl = DoodleTimeline { strokes: b1_all, total_dur_s: 11.55 }
+
+    // =========================================================================
+    // BOARD 2: Raster Image-to-Doodle + Diagonal Color Wash (11.80 - 24.30s)
+    // =========================================================================
+    let b2_sx = 180.0
+    let b2_sy = 190.0
+    let b2_sw = 1560.0
+    let b2_sh = 830.0
+    let rh2 = media_ffi.raster_open(img_center_path, b2_sx, b2_sy, b2_sw, b2_sh, 105)
+    if rh2 < 0 {
+        fail .RenderFailed
+    }
+    let b2_strokes: Vec<DoodleStroke> = Vec.new()
+    append_stroke_text(mut b2_strokes, "SKETCH TO FULL COLOR", 505.0, 64.0, 56.0, 6.8, ink)
+    append_cubic_bezier(mut b2_strokes, 470.0, 144.0, 800.0, 130.0, 1120.0, 156.0, 1450.0, 142.0, 26, 5.2, crimson)
+
+    let n2 = media_ffi.raster_stroke_count(rh2)
+    let b2_len = 0.0
+    let s2i: i32 = 0
+    while s2i < n2 {
+        let pts = media_ffi.raster_get_stroke(rh2, s2i)
+        if pts.len() >= 4 {
+            let s_len = polyline_length(pts.view_of())
+            if s_len > 1.0 {
+                b2_len = b2_len + s_len
+                b2_strokes.push(DoodleStroke {
+                    pts_xy: move pts, total_len: s_len, stroke_w: 3.4, color: ink,
+                    start_s: 0.0, end_s: 0.0, is_eraser: false,
+                })
+            }
+        }
+        s2i = s2i + 1
+    }
+    let b2_raw_tl = build_doodle_timeline(move b2_strokes, 2400.0, 0.0)
+    let b2_tl = fit_doodle_timeline(b2_raw_tl, 0.15, 8.35)
+    let b2_reveal_start = 8.35
+    let b2_reveal_dur = 2.20
+
+    // =========================================================================
+    // BOARD 3: Combined Hybrid Finale (Badge Color Reveal + Colored Checklist)
+    // =========================================================================
+    let b3_sx = 95.0
+    let b3_sy = 185.0
+    let b3_sw = 700.0
+    let b3_sh = 700.0
+    let rh3 = media_ffi.raster_open(img_badge_path, b3_sx, b3_sy, b3_sw, b3_sh, 105)
+    if rh3 < 0 {
+        fail .RenderFailed
+    }
+    let b3_img_strokes: Vec<DoodleStroke> = Vec.new()
+    let n3 = media_ffi.raster_stroke_count(rh3)
+    let b3_img_len = 0.0
+    let s3i: i32 = 0
+    while s3i < n3 {
+        let pts = media_ffi.raster_get_stroke(rh3, s3i)
+        if pts.len() >= 4 {
+            let s_len = polyline_length(pts.view_of())
+            if s_len > 1.0 {
+                b3_img_len = b3_img_len + s_len
+                b3_img_strokes.push(DoodleStroke {
+                    pts_xy: move pts, total_len: s_len, stroke_w: 3.8, color: ink,
+                    start_s: 0.0, end_s: 0.0, is_eraser: false,
+                })
+            }
+        }
+        s3i = s3i + 1
+    }
+    let b3_img_raw = build_doodle_timeline(move b3_img_strokes, 2200.0, 0.0)
+    let b3_img_tl = fit_doodle_timeline(b3_img_raw, 0.15, 3.45)
+    let b3_reveal_start = 3.45
+    let b3_reveal_dur = 1.30
+
+    // Right-hand colored checklist + brand sign-off
+    let b3_txt_strokes: Vec<DoodleStroke> = Vec.new()
+    append_stroke_text(mut b3_txt_strokes, "ONE NATIVE ENGINE", 910.0, 185.0, 48.0, 6.2, ink)
+    append_cubic_bezier(mut b3_txt_strokes, 900.0, 256.0, 1140.0, 244.0, 1380.0, 266.0, 1640.0, 252.0, 24, 5.0, crimson)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 376.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, "ZERO CHROMIUM", 1010.0, 354.0, 44.0, 5.6, cobalt)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 502.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, "ZERO FFMPEG", 1010.0, 480.0, 44.0, 5.6, crimson)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 628.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, "MIT OPEN SOURCE", 1010.0, 606.0, 44.0, 5.6, emerald)
+
+    append_stroke_text(mut b3_txt_strokes, "HEMA.STUDIO", 915.0, 762.0, 66.0, 7.6, ink)
+    append_cubic_bezier(mut b3_txt_strokes, 905.0, 854.0, 1120.0, 840.0, 1340.0, 868.0, 1555.0, 850.0, 26, 5.6, crimson)
+    append_cubic_bezier(mut b3_txt_strokes, 940.0, 874.0, 1140.0, 864.0, 1330.0, 884.0, 1520.0, 870.0, 22, 4.2, amber)
+
+    let b3_txt_len = 0.0
+    let ti: u64 = 0
+    while ti < b3_txt_strokes.len() {
+        b3_txt_len = b3_txt_len + b3_txt_strokes[ti].total_len
+        ti = ti + 1
+    }
+    let b3_txt_raw = build_doodle_timeline(move b3_txt_strokes, 1800.0, 0.0)
+    let b3_txt_tl = fit_doodle_timeline(b3_txt_raw, 4.80, 12.70)
+
+    // =========================================================================
+    // RENDER VIDEO FRAMES (1920x1080 @ 60fps)
+    // =========================================================================
+    let surf = media_ffi.create_surface(1920, 1080, 1)?
+    let enc = media_ffi.open_encoder(out_path, 1920, 1080, 60, 7200, true)?
+    let spr_pen = media_ffi.load_png("assets/hands/marker_hand_right.png")
+    let spr_er = media_ffi.load_png("assets/hands/eraser_hand_right.png")
+
+    let total_frames = (dur_s * 60.0).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / 60.0
+
+        // Shared crisp whiteboard backdrop
+        media_ffi.clear(surf, board_bg)
+        media_ffi.draw_grid(surf, 48.0, 0.8, media_ffi.rgba(0.08, 0.14, 0.25, 0.04))
+        media_ffi.fill_radial_glow(surf, 1920.0 * 0.26, 1080.0 * 0.16, 10.0, 1920.0 * 0.55, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+        media_ffi.stroke_rect(surf, 18.0, 18.0, 1920.0 - 36.0, 1080.0 - 36.0, 14.0, 8.0, media_ffi.rgb_u8(180, 188, 200, 0.55))
+
+        if t_s < b1_dur {
+            let lt = t_s
+            let i: u64 = 0
+            while i < b1_tl.strokes.len() {
+                let st = b1_tl.strokes[i]
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.28)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, ep * st.total_len)
+                }
+                i = i + 1
+            }
+            let kin = sample_doodle_kinematics(b1_tl, lt)
+            if kin.hand_visible {
+                if kin.is_erasing && spr_er >= 0 {
+                    media_ffi.draw_doodle_hand_png(surf, spr_er, kin.nib_x, kin.nib_y, 300.0, 273.0, kin.angle_rad, kin.lift_progress, 0.72)
+                } else if spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            }
+            // Subtle white fade at very end of erase into Board 2
+            if lt > b1_dur - 0.35 {
+                let fp = clamp_f64((lt - (b1_dur - 0.35)) / 0.35, 0.0, 1.0)
+                media_ffi.fill_rect(surf, 24.0, 24.0, 1872.0, 1032.0, 8.0, media_ffi.rgba(board_bg.r, board_bg.g, board_bg.b, fp))
+            }
+        } else if t_s < b1_dur + b2_dur {
+            let lt = t_s - b1_dur
+            let reveal_p = 0.0
+            if lt > b2_reveal_start {
+                reveal_p = ease_in_out_cubic(clamp_f64((lt - b2_reveal_start) / b2_reveal_dur, 0.0, 1.0))
+                media_ffi.raster_draw_color_reveal(surf, rh2, reveal_p, 1.0)
+            }
+            let ink_fade = if reveal_p > 0.0 {
+                lerp(1.0, 0.34, smoothstep(0.35, 1.0, reveal_p))
+            } else {
+                1.0
+            }
+            let i: u64 = 0
+            while i < b2_tl.strokes.len() {
+                let st = b2_tl.strokes[i]
+                let is_header = st.pts_xy.len() >= 2 && st.pts_xy[1] < 175.0
+                let col = if is_header {
+                    st.color
+                } else {
+                    media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink_fade)
+                }
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.25)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, ep * st.total_len)
+                }
+                i = i + 1
+            }
+            if lt <= b2_tl.total_dur_s {
+                let kin = sample_doodle_kinematics(b2_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            } else if lt >= b2_reveal_start && lt < b2_reveal_start + b2_reveal_dur && spr_pen >= 0 {
+                let rp = clamp_f64((lt - b2_reveal_start) / b2_reveal_dur, 0.0, 1.0)
+                let hx = lerp(b2_sx + 100.0, b2_sx + b2_sw - 80.0, ease_in_out_cubic(rp))
+                let hy = lerp(b2_sy + 100.0, b2_sy + b2_sh - 100.0, ease_in_out_cubic(rp)) + sin_f64(rp * 18.0) * 90.0
+                let lift = smoothstep(0.88, 1.0, rp)
+                media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, hx, hy, 156.0, 194.0, -0.18, lift, 0.80, false)
+            }
+            // Crisp clean board transition into Board 3
+            if lt > b2_dur - 0.48 {
+                let fp = ease_in_out_cubic(clamp_f64((lt - (b2_dur - 0.48)) / 0.48, 0.0, 1.0))
+                media_ffi.fill_rect(surf, 24.0, 24.0, 1872.0, 1032.0, 8.0, media_ffi.rgba(board_bg.r, board_bg.g, board_bg.b, fp))
+            }
+        } else {
+            let lt = t_s - (b1_dur + b2_dur)
+            // Soft vertical divider
+            media_ffi.draw_line(surf, 845.0, 165.0, 845.0, 915.0, 2.2, media_ffi.rgb_u8(203, 213, 225, 0.85))
+
+            // Left: Traced + Color-Revealed Badge Illustration
+            let rev3 = 0.0
+            if lt > b3_reveal_start {
+                rev3 = ease_in_out_cubic(clamp_f64((lt - b3_reveal_start) / b3_reveal_dur, 0.0, 1.0))
+                media_ffi.raster_draw_color_reveal(surf, rh3, rev3, 1.0)
+            }
+            let ink3_fade = if rev3 > 0.0 {
+                lerp(1.0, 0.36, smoothstep(0.35, 1.0, rev3))
+            } else {
+                1.0
+            }
+            let i: u64 = 0
+            while i < b3_img_tl.strokes.len() {
+                let st = b3_img_tl.strokes[i]
+                let col = media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink3_fade)
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.25)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, ep * st.total_len)
+                }
+                i = i + 1
+            }
+
+            // Right: Colored Hand-Drawn Checklist + Brand Sign-Off
+            let j: u64 = 0
+            while j < b3_txt_tl.strokes.len() {
+                let st = b3_txt_tl.strokes[j]
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.28)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, ep * st.total_len)
+                }
+                j = j + 1
+            }
+
+            // Active studio hand choreography across Left sketch -> Left color sweep -> Right checklist
+            if lt <= b3_img_tl.total_dur_s {
+                let kin = sample_doodle_kinematics(b3_img_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            } else if lt >= b3_reveal_start && lt < b3_reveal_start + b3_reveal_dur && spr_pen >= 0 {
+                let rp = clamp_f64((lt - b3_reveal_start) / b3_reveal_dur, 0.0, 1.0)
+                let hx = lerp(b3_sx + 70.0, b3_sx + b3_sw - 70.0, ease_in_out_cubic(rp))
+                let hy = lerp(b3_sy + 70.0, b3_sy + b3_sh - 70.0, ease_in_out_cubic(rp)) + sin_f64(rp * 14.0) * 65.0
+                let lift = smoothstep(0.85, 1.0, rp)
+                media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, hx, hy, 156.0, 194.0, -0.16, lift, 0.78, false)
+            } else {
+                let kin = sample_doodle_kinematics(b3_txt_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            }
+        }
+
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    // =========================================================================
+    // NATIVE 48 kHz AUDIO: Velocity-Coupled Foley + Whooshes + Voiceover WAV
+    // =========================================================================
+    let abuf = create_audio_buffer(dur_s)
+    // Shift Board 2 & Board 3 timelines into global time for foley synthesis
+    let all_strokes: Vec<DoodleStroke> = Vec.new()
+    let k1: u64 = 0
+    while k1 < b1_tl.strokes.len() {
+        all_strokes.push(b1_tl.strokes[k1].clone())
+        k1 = k1 + 1
+    }
+    let k2: u64 = 0
+    while k2 < b2_tl.strokes.len() {
+        let st = b2_tl.strokes[k2].clone()
+        st.start_s = st.start_s + b1_dur
+        st.end_s = st.end_s + b1_dur
+        all_strokes.push(move st)
+        k2 = k2 + 1
+    }
+    let k3: u64 = 0
+    while k3 < b3_img_tl.strokes.len() {
+        let st = b3_img_tl.strokes[k3].clone()
+        st.start_s = st.start_s + b1_dur + b2_dur
+        st.end_s = st.end_s + b1_dur + b2_dur
+        all_strokes.push(move st)
+        k3 = k3 + 1
+    }
+    let k4: u64 = 0
+    while k4 < b3_txt_tl.strokes.len() {
+        let st = b3_txt_tl.strokes[k4].clone()
+        st.start_s = st.start_s + b1_dur + b2_dur
+        st.end_s = st.end_s + b1_dur + b2_dur
+        all_strokes.push(move st)
+        k4 = k4 + 1
+    }
+    let full_tl = DoodleTimeline { strokes: all_strokes, total_dur_s: dur_s }
+    mix_doodle_foley(mut abuf, full_tl, 0.14, false)
+    mix_whoosh(mut abuf, b1_dur + b2_reveal_start + 0.05, 1.55, 0.14)
+    mix_whoosh(mut abuf, b1_dur + b2_dur + b3_reveal_start + 0.05, 1.15, 0.12)
+    let foley_rms = master_normalize_lufs(mut abuf, 0.055)
+
+    let rms = foley_rms
+    if !audio_wav_path.is_empty() {
+        let ah = media_ffi.audio_load(audio_wav_path, 0.0, dur_s + 2.0)
+        if ah >= 0 {
+            let _ = media_ffi.audio_write_mixed_to_encoder(enc, ah, abuf.samples.view_of(), 0.92, 0.28)
+            rms = media_ffi.audio_get_rms(ah)
+            media_ffi.audio_close(ah)
+        } else {
+            media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+        }
+    } else {
+        media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+    }
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    media_ffi.raster_close(rh2)
+    media_ffi.raster_close(rh3)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: 1920, height: 1080, fps: 60,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+fn stroke_text_width(text: str, height_px: f64) -> f64 {
+    let w = 0.0
+    let i: u64 = 0
+    while i < text.len() {
+        let ch = text.byte(i)
+        let u = if ch >= 97u8 && ch <= 122u8 { ch - 32u8 } else { ch }
+        if u == 32u8 {
+            w = w + 0.65 * height_px
+        } else if u == 73u8 {
+            w = w + 0.72 * height_px
+        } else if u == 77u8 {
+            w = w + 0.96 * height_px
+        } else if u == 87u8 {
+            w = w + 1.0 * height_px
+        } else if u == 33u8 {
+            w = w + 0.50 * height_px
+        } else if u == 46u8 || u == 58u8 {
+            w = w + 0.45 * height_px
+        } else {
+            w = w + 0.84 * height_px
+        }
+        i = i + 1
+    }
+    w
+}
+
+fn append_centered_stroke_text(
+    mut list: Vec<DoodleStroke>,
+    text: str,
+    cx: f64, y: f64,
+    height_px: f64,
+    stroke_w: f64,
+    color: media_ffi.Color
+) {
+    let tw = stroke_text_width(text, height_px)
+    append_stroke_text(mut list, text, cx - tw * 0.5, y, height_px, stroke_w, color)
+}
+
+pub fn render_doodle_explainer_spec_mp4(
+    spec: DoodleExplainerSpec,
+    out_path: str
+) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let board_bg = media_ffi.rgb_u8(249, 250, 252, 1.0)
+    let ink = media_ffi.rgb_u8(18, 24, 38, 0.96)
+    let slate = media_ffi.rgb_u8(71, 85, 105, 0.92)
+    let cobalt = media_ffi.rgb_u8(29, 78, 216, 0.96)
+    let crimson = media_ffi.rgb_u8(220, 38, 38, 0.96)
+    let emerald = media_ffi.rgb_u8(5, 150, 105, 0.96)
+    let amber = media_ffi.rgb_u8(217, 119, 6, 0.96)
+
+    let b1_dur = spec.b1_dur_s
+    let b2_dur = spec.b2_dur_s
+    let b3_dur = spec.b3_dur_s
+    let dur_s = b1_dur + b2_dur + b3_dur
+
+    // =========================================================================
+    // BOARD 1: Classic Colored Hand-Drawn Whiteboard 3-Step Diagram
+    // =========================================================================
+    let b1_strokes: Vec<DoodleStroke> = Vec.new()
+    append_centered_stroke_text(mut b1_strokes, spec.b1_title, 960.0, 74.0, 62.0, 7.2, ink)
+    let b1_tw = stroke_text_width(spec.b1_title, 62.0)
+    let ul1_x0 = max_f64(240.0, 960.0 - b1_tw * 0.54)
+    let ul1_x1 = min_f64(1680.0, 960.0 + b1_tw * 0.54)
+    append_cubic_bezier(mut b1_strokes, ul1_x0, 158.0, lerp(ul1_x0, ul1_x1, 0.35), 144.0, lerp(ul1_x0, ul1_x1, 0.65), 168.0, ul1_x1, 154.0, 28, 5.5, crimson)
+
+    // Box 1
+    append_doodle_box(mut b1_strokes, 120.0, 255.0, 440.0, 470.0, 6.2, cobalt)
+    append_doodle_icon(mut b1_strokes, spec.b1_box1_icon, 340.0, 425.0, 145.0, 6.5, cobalt)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box1_title, 340.0, 568.0, 34.0, 4.8, ink)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box1_sub, 340.0, 636.0, 25.0, 3.8, slate)
+
+    // Arrow 1 -> 2
+    append_doodle_arrow(mut b1_strokes, 580.0, 490.0, 720.0, 490.0, 6.2, crimson)
+
+    // Box 2
+    append_doodle_box(mut b1_strokes, 740.0, 255.0, 440.0, 470.0, 6.2, crimson)
+    append_doodle_icon(mut b1_strokes, spec.b1_box2_icon, 960.0, 425.0, 145.0, 6.5, crimson)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box2_title, 960.0, 568.0, 34.0, 4.8, ink)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box2_sub, 960.0, 636.0, 25.0, 3.8, slate)
+
+    // Arrow 2 -> 3
+    append_doodle_arrow(mut b1_strokes, 1200.0, 490.0, 1340.0, 490.0, 6.2, emerald)
+
+    // Box 3
+    append_doodle_box(mut b1_strokes, 1360.0, 255.0, 440.0, 470.0, 6.2, emerald)
+    append_doodle_icon(mut b1_strokes, spec.b1_box3_icon, 1580.0, 425.0, 145.0, 6.5, emerald)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box3_title, 1580.0, 568.0, 34.0, 4.8, ink)
+    append_centered_stroke_text(mut b1_strokes, spec.b1_box3_sub, 1580.0, 636.0, 25.0, 3.8, slate)
+
+    // Bottom callout + accent flourish
+    append_centered_stroke_text(mut b1_strokes, spec.b1_footer, 960.0, 825.0, 36.0, 4.8, cobalt)
+    let fw = stroke_text_width(spec.b1_footer, 36.0)
+    let fx0 = max_f64(220.0, 960.0 - fw * 0.52)
+    let fx1 = min_f64(1700.0, 960.0 + fw * 0.52)
+    append_cubic_bezier(mut b1_strokes, fx0, 892.0, lerp(fx0, fx1, 0.35), 876.0, lerp(fx0, fx1, 0.65), 904.0, fx1, 888.0, 26, 4.8, amber)
+
+    let b1_raw_tl = build_doodle_timeline(move b1_strokes, 1800.0, 0.0)
+    let b1_draw_tl = fit_doodle_timeline(b1_raw_tl, 0.15, spec.b1_draw_end_s)
+    let b1_er_strokes: Vec<DoodleStroke> = Vec.new()
+    append_erase_swipe(mut b1_er_strokes, 1920.0, 1080.0, board_bg)
+    let b1_er_raw = build_doodle_timeline(move b1_er_strokes, 4200.0, 0.0)
+    let b1_er_tl = fit_doodle_timeline(b1_er_raw, spec.b1_erase_start_s, spec.b1_erase_end_s)
+    let b1_all: Vec<DoodleStroke> = Vec.with_capacity(b1_draw_tl.strokes.len() + b1_er_tl.strokes.len())
+    let bi1: u64 = 0
+    while bi1 < b1_draw_tl.strokes.len() {
+        b1_all.push(b1_draw_tl.strokes[bi1].clone())
+        bi1 = bi1 + 1
+    }
+    let bi2: u64 = 0
+    while bi2 < b1_er_tl.strokes.len() {
+        b1_all.push(b1_er_tl.strokes[bi2].clone())
+        bi2 = bi2 + 1
+    }
+    let b1_tl = DoodleTimeline { strokes: b1_all, total_dur_s: spec.b1_erase_end_s }
+
+    // =========================================================================
+    // BOARD 2: Raster Image-to-Doodle + Diagonal Color Wash
+    // =========================================================================
+    let b2_sx = 180.0
+    let b2_sy = 190.0
+    let b2_sw = 1560.0
+    let b2_sh = 830.0
+    let rh2 = media_ffi.raster_open(spec.b2_image, b2_sx, b2_sy, b2_sw, b2_sh, 105)
+    if rh2 < 0 {
+        fail .RenderFailed
+    }
+    let b2_strokes: Vec<DoodleStroke> = Vec.new()
+    append_centered_stroke_text(mut b2_strokes, spec.b2_title, 960.0, 64.0, 56.0, 6.8, ink)
+    let b2_tw = stroke_text_width(spec.b2_title, 56.0)
+    let ul2_x0 = max_f64(220.0, 960.0 - b2_tw * 0.54)
+    let ul2_x1 = min_f64(1700.0, 960.0 + b2_tw * 0.54)
+    append_cubic_bezier(mut b2_strokes, ul2_x0, 144.0, lerp(ul2_x0, ul2_x1, 0.35), 130.0, lerp(ul2_x0, ul2_x1, 0.65), 156.0, ul2_x1, 142.0, 26, 5.2, crimson)
+
+    let n2 = media_ffi.raster_stroke_count(rh2)
+    let s2i: i32 = 0
+    while s2i < n2 {
+        let pts = media_ffi.raster_get_stroke(rh2, s2i)
+        if pts.len() >= 4 {
+            let s_len = polyline_length(pts.view_of())
+            if s_len > 1.0 {
+                b2_strokes.push(DoodleStroke {
+                    pts_xy: move pts, total_len: s_len, stroke_w: 3.4, color: ink,
+                    start_s: 0.0, end_s: 0.0, is_eraser: false,
+                })
+            }
+        }
+        s2i = s2i + 1
+    }
+    let b2_raw_tl = build_doodle_timeline(move b2_strokes, 2400.0, 0.0)
+    let b2_tl = fit_doodle_timeline(b2_raw_tl, 0.15, spec.b2_sketch_end_s)
+    let b2_reveal_start = spec.b2_sketch_end_s
+    let b2_reveal_dur = spec.b2_reveal_dur_s
+
+    // =========================================================================
+    // BOARD 3: Combined Hybrid Finale (Left Art Reveal + Right Colored Checklist)
+    // =========================================================================
+    let b3_sx = 95.0
+    let b3_sy = 185.0
+    let b3_sw = 700.0
+    let b3_sh = 700.0
+    let rh3 = media_ffi.raster_open(spec.b3_image, b3_sx, b3_sy, b3_sw, b3_sh, 105)
+    if rh3 < 0 {
+        fail .RenderFailed
+    }
+    let b3_img_strokes: Vec<DoodleStroke> = Vec.new()
+    let n3 = media_ffi.raster_stroke_count(rh3)
+    let s3i: i32 = 0
+    while s3i < n3 {
+        let pts = media_ffi.raster_get_stroke(rh3, s3i)
+        if pts.len() >= 4 {
+            let s_len = polyline_length(pts.view_of())
+            if s_len > 1.0 {
+                b3_img_strokes.push(DoodleStroke {
+                    pts_xy: move pts, total_len: s_len, stroke_w: 3.8, color: ink,
+                    start_s: 0.0, end_s: 0.0, is_eraser: false,
+                })
+            }
+        }
+        s3i = s3i + 1
+    }
+    let b3_img_raw = build_doodle_timeline(move b3_img_strokes, 2200.0, 0.0)
+    let b3_img_tl = fit_doodle_timeline(b3_img_raw, 0.15, spec.b3_img_end_s)
+    let b3_reveal_start = spec.b3_img_end_s
+    let b3_reveal_dur = spec.b3_reveal_dur_s
+
+    let b3_txt_strokes: Vec<DoodleStroke> = Vec.new()
+    append_stroke_text(mut b3_txt_strokes, spec.b3_header, 910.0, 185.0, 48.0, 6.2, ink)
+    let h3w = stroke_text_width(spec.b3_header, 48.0)
+    let h3x1 = min_f64(1820.0, 910.0 + h3w + 25.0)
+    append_cubic_bezier(mut b3_txt_strokes, 900.0, 256.0, lerp(900.0, h3x1, 0.35), 244.0, lerp(900.0, h3x1, 0.65), 266.0, h3x1, 252.0, 24, 5.0, crimson)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 376.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, spec.b3_item1, 1010.0, 356.0, 42.0, 5.4, crimson)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 502.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, spec.b3_item2, 1010.0, 482.0, 42.0, 5.4, cobalt)
+
+    append_doodle_icon(mut b3_txt_strokes, "check", 948.0, 628.0, 60.0, 5.5, emerald)
+    append_stroke_text(mut b3_txt_strokes, spec.b3_item3, 1010.0, 608.0, 42.0, 5.4, emerald)
+
+    append_stroke_text(mut b3_txt_strokes, spec.b3_signoff, 915.0, 762.0, 64.0, 7.6, ink)
+    let s3w = stroke_text_width(spec.b3_signoff, 64.0)
+    let s3x1 = min_f64(1820.0, 915.0 + s3w + 20.0)
+    append_cubic_bezier(mut b3_txt_strokes, 905.0, 852.0, lerp(905.0, s3x1, 0.35), 838.0, lerp(905.0, s3x1, 0.65), 866.0, s3x1, 848.0, 26, 5.6, crimson)
+    append_cubic_bezier(mut b3_txt_strokes, 935.0, 872.0, lerp(935.0, s3x1, 0.35), 862.0, lerp(935.0, s3x1, 0.65), 882.0, s3x1 - 25.0, 868.0, 22, 4.2, amber)
+
+    let b3_txt_raw = build_doodle_timeline(move b3_txt_strokes, 1800.0, 0.0)
+    let b3_txt_tl = fit_doodle_timeline(b3_txt_raw, b3_reveal_start + b3_reveal_dur + 0.05, spec.b3_txt_end_s)
+
+    // =========================================================================
+    // RENDER VIDEO FRAMES (1920x1080 @ 60fps)
+    // =========================================================================
+    let surf = media_ffi.create_surface(1920, 1080, 1)?
+    let enc = media_ffi.open_encoder(out_path, 1920, 1080, 60, 7200, true)?
+    let spr_pen = media_ffi.load_png("assets/hands/marker_hand_right.png")
+    let spr_er = media_ffi.load_png("assets/hands/eraser_hand_right.png")
+
+    let total_frames = (dur_s * 60.0).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / 60.0
+
+        media_ffi.clear(surf, board_bg)
+        media_ffi.draw_grid(surf, 48.0, 0.8, media_ffi.rgba(0.08, 0.14, 0.25, 0.04))
+        media_ffi.fill_radial_glow(surf, 1920.0 * 0.26, 1080.0 * 0.16, 10.0, 1920.0 * 0.55, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+        media_ffi.stroke_rect(surf, 18.0, 18.0, 1920.0 - 36.0, 1080.0 - 36.0, 14.0, 8.0, media_ffi.rgb_u8(180, 188, 200, 0.55))
+
+        if t_s < b1_dur {
+            let lt = t_s
+            let i: u64 = 0
+            while i < b1_tl.strokes.len() {
+                let st = b1_tl.strokes[i]
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.28)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, ep * st.total_len)
+                }
+                i = i + 1
+            }
+            let kin = sample_doodle_kinematics(b1_tl, lt)
+            if kin.hand_visible {
+                if kin.is_erasing && spr_er >= 0 {
+                    media_ffi.draw_doodle_hand_png(surf, spr_er, kin.nib_x, kin.nib_y, 300.0, 273.0, kin.angle_rad, kin.lift_progress, 0.72)
+                } else if spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            }
+            if lt > b1_dur - 0.35 {
+                let fp = clamp_f64((lt - (b1_dur - 0.35)) / 0.35, 0.0, 1.0)
+                media_ffi.fill_rect(surf, 24.0, 24.0, 1872.0, 1032.0, 8.0, media_ffi.rgba(board_bg.r, board_bg.g, board_bg.b, fp))
+            }
+        } else if t_s < b1_dur + b2_dur {
+            let lt = t_s - b1_dur
+            let reveal_p = 0.0
+            if lt > b2_reveal_start {
+                reveal_p = ease_in_out_cubic(clamp_f64((lt - b2_reveal_start) / b2_reveal_dur, 0.0, 1.0))
+                media_ffi.raster_draw_color_reveal(surf, rh2, reveal_p, 1.0)
+            }
+            let ink_fade = if reveal_p > 0.0 {
+                lerp(1.0, 0.34, smoothstep(0.35, 1.0, reveal_p))
+            } else {
+                1.0
+            }
+            let i: u64 = 0
+            while i < b2_tl.strokes.len() {
+                let st = b2_tl.strokes[i]
+                let is_header = st.pts_xy.len() >= 2 && st.pts_xy[1] < 175.0
+                let col = if is_header {
+                    st.color
+                } else {
+                    media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink_fade)
+                }
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.25)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, ep * st.total_len)
+                }
+                i = i + 1
+            }
+            if lt <= b2_tl.total_dur_s {
+                let kin = sample_doodle_kinematics(b2_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            } else if lt >= b2_reveal_start && lt < b2_reveal_start + b2_reveal_dur && spr_pen >= 0 {
+                let rp = clamp_f64((lt - b2_reveal_start) / b2_reveal_dur, 0.0, 1.0)
+                let hx = lerp(b2_sx + 100.0, b2_sx + b2_sw - 80.0, ease_in_out_cubic(rp))
+                let hy = lerp(b2_sy + 100.0, b2_sy + b2_sh - 100.0, ease_in_out_cubic(rp)) + sin_f64(rp * 18.0) * 90.0
+                let lift = smoothstep(0.88, 1.0, rp)
+                media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, hx, hy, 156.0, 194.0, -0.18, lift, 0.80, false)
+            }
+            if lt > b2_dur - 0.48 {
+                let fp = ease_in_out_cubic(clamp_f64((lt - (b2_dur - 0.48)) / 0.48, 0.0, 1.0))
+                media_ffi.fill_rect(surf, 24.0, 24.0, 1872.0, 1032.0, 8.0, media_ffi.rgba(board_bg.r, board_bg.g, board_bg.b, fp))
+            }
+        } else {
+            let lt = t_s - (b1_dur + b2_dur)
+            media_ffi.draw_line(surf, 845.0, 165.0, 845.0, 915.0, 2.2, media_ffi.rgb_u8(203, 213, 225, 0.85))
+
+            let rev3 = 0.0
+            if lt > b3_reveal_start {
+                rev3 = ease_in_out_cubic(clamp_f64((lt - b3_reveal_start) / b3_reveal_dur, 0.0, 1.0))
+                media_ffi.raster_draw_color_reveal(surf, rh3, rev3, 1.0)
+            }
+            let ink3_fade = if rev3 > 0.0 {
+                lerp(1.0, 0.36, smoothstep(0.35, 1.0, rev3))
+            } else {
+                1.0
+            }
+            let i: u64 = 0
+            while i < b3_img_tl.strokes.len() {
+                let st = b3_img_tl.strokes[i]
+                let col = media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink3_fade)
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.25)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, ep * st.total_len)
+                }
+                i = i + 1
+            }
+
+            let j: u64 = 0
+            while j < b3_txt_tl.strokes.len() {
+                let st = b3_txt_tl.strokes[j]
+                if lt >= st.end_s {
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, st.total_len)
+                } else if lt > st.start_s {
+                    let p = clamp_f64((lt - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                    let ep = lerp(p, ease_in_out_cubic(p), 0.28)
+                    media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, st.color, ep * st.total_len)
+                }
+                j = j + 1
+            }
+
+            if lt <= b3_img_tl.total_dur_s {
+                let kin = sample_doodle_kinematics(b3_img_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            } else if lt >= b3_reveal_start && lt < b3_reveal_start + b3_reveal_dur && spr_pen >= 0 {
+                let rp = clamp_f64((lt - b3_reveal_start) / b3_reveal_dur, 0.0, 1.0)
+                let hx = lerp(b3_sx + 70.0, b3_sx + b3_sw - 70.0, ease_in_out_cubic(rp))
+                let hy = lerp(b3_sy + 70.0, b3_sy + b3_sh - 70.0, ease_in_out_cubic(rp)) + sin_f64(rp * 14.0) * 65.0
+                let lift = smoothstep(0.85, 1.0, rp)
+                media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, hx, hy, 156.0, 194.0, -0.16, lift, 0.78, false)
+            } else {
+                let kin = sample_doodle_kinematics(b3_txt_tl, lt)
+                if kin.hand_visible && spr_pen >= 0 {
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, kin.nib_x, kin.nib_y, 156.0, 194.0, kin.angle_rad, kin.lift_progress, 0.78, false)
+                }
+            }
+        }
+
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(dur_s)
+    let all_strokes: Vec<DoodleStroke> = Vec.new()
+    let k1: u64 = 0
+    while k1 < b1_tl.strokes.len() {
+        all_strokes.push(b1_tl.strokes[k1].clone())
+        k1 = k1 + 1
+    }
+    let k2: u64 = 0
+    while k2 < b2_tl.strokes.len() {
+        let st = b2_tl.strokes[k2].clone()
+        st.start_s = st.start_s + b1_dur
+        st.end_s = st.end_s + b1_dur
+        all_strokes.push(move st)
+        k2 = k2 + 1
+    }
+    let k3: u64 = 0
+    while k3 < b3_img_tl.strokes.len() {
+        let st = b3_img_tl.strokes[k3].clone()
+        st.start_s = st.start_s + b1_dur + b2_dur
+        st.end_s = st.end_s + b1_dur + b2_dur
+        all_strokes.push(move st)
+        k3 = k3 + 1
+    }
+    let k4: u64 = 0
+    while k4 < b3_txt_tl.strokes.len() {
+        let st = b3_txt_tl.strokes[k4].clone()
+        st.start_s = st.start_s + b1_dur + b2_dur
+        st.end_s = st.end_s + b1_dur + b2_dur
+        all_strokes.push(move st)
+        k4 = k4 + 1
+    }
+    let full_tl = DoodleTimeline { strokes: all_strokes, total_dur_s: dur_s }
+    mix_doodle_foley(mut abuf, full_tl, 0.14, false)
+    mix_whoosh(mut abuf, b1_dur + b2_reveal_start + 0.05, 1.55, 0.14)
+    mix_whoosh(mut abuf, b1_dur + b2_dur + b3_reveal_start + 0.05, 1.15, 0.12)
+    let foley_rms = master_normalize_lufs(mut abuf, 0.055)
+
+    let rms = foley_rms
+    if !spec.audio_wav.is_empty() {
+        let ah = media_ffi.audio_load(spec.audio_wav, 0.0, dur_s + 2.0)
+        if ah >= 0 {
+            let _ = media_ffi.audio_write_mixed_to_encoder(enc, ah, abuf.samples.view_of(), 0.92, 0.28)
+            rms = media_ffi.audio_get_rms(ah)
+            media_ffi.audio_close(ah)
+        } else {
+            media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+        }
+    } else {
+        media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+    }
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    media_ffi.raster_close(rh2)
+    media_ffi.raster_close(rh3)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: 1920, height: 1080, fps: 60,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}
+
+struct CompiledCanvasNode {
+    pub kind: str
+    pub wx: f64
+    pub wy: f64
+    pub cam_zoom: f64
+    pub pan_dur_s: f64
+    pub start_s: f64
+    pub draw_end_s: f64
+    pub reveal_end_s: f64
+    pub tl: DoodleTimeline
+    pub raster_handle: i32
+    pub stage_x: f64
+    pub stage_y: f64
+    pub stage_w: f64
+    pub stage_h: f64
+    pub dynamic: bool
+    pub actors: Vec<DoodleActorSpec>
+    pub detach_at_s: f64
+    pub depth_z: f64
+    pub puppet_handles: Vec<i32>
+    pub frame_handles: Vec<Vec<i32>>
+}
+
+fn pick_accent_color(name: str) -> media_ffi.Color {
+    if name == "cobalt" {
+        return media_ffi.rgb_u8(29, 78, 216, 0.96)
+    } else if name == "emerald" {
+        return media_ffi.rgb_u8(5, 150, 105, 0.96)
+    } else if name == "amber" {
+        return media_ffi.rgb_u8(217, 119, 6, 0.96)
+    }
+    media_ffi.rgb_u8(220, 38, 38, 0.96)
+}
+
+fn append_circle_callout(
+    mut list: Vec<DoodleStroke>,
+    cx: f64, cy: f64, rx: f64, ry: f64,
+    stroke_w: f64, color: media_ffi.Color
+) {
+    let pts: Vec<f64> = Vec.new()
+    let segs: i32 = 36
+    let i: i32 = 0
+    while i <= segs + 3 {
+        let a = (i.to_f64() / segs.to_f64()) * 6.28318530718
+        let wobble = 1.0 + sin_f64(a * 3.0) * 0.025
+        pts.push(cx + cos_f64(a) * rx * wobble)
+        pts.push(cy + sin_f64(a) * ry * wobble)
+        i = i + 1
+    }
+    add_stroke_raw(mut list, move pts, stroke_w, color, false)
+}
+
+
+
+
+fn exp_neg_f64(x_in: f64) -> f64 {
+    let x = if x_in < 0.0 { 0.0 } else if x_in > 20.0 { 20.0 } else { x_in }
+    let b = 1.0 - x / 64.0
+    if b <= 0.0 { return 0.0 }
+    let v = b * b
+    v = v * v
+    v = v * v
+    v = v * v
+    v = v * v
+    v = v * v
+    v
+}
+
+fn eval_catmull_1d(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
+    let t2 = t * t
+    let t3 = t2 * t
+    0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+}
+
+fn eval_actor_path_x(pts: Vec<f64>, u_raw: f64, closed: bool) -> f64 {
+    let n = (pts.len() / 2).to_i32()
+    if n < 2 { return 0.0 }
+    let segs = if closed { n } else { n - 1 }
+    let u_norm = if closed {
+        let f = u_raw - floor_f64(u_raw)
+        if f < 0.0 { f + 1.0 } else { f }
+    } else {
+        clamp_f64(u_raw, 0.0, 0.999999)
+    }
+    let scaled = u_norm * segs.to_f64()
+    let i1 = floor_f64(scaled).to_i32()
+    let t = scaled - i1.to_f64()
+    let i0 = if closed { (i1 - 1 + n) % n } else { if i1 > 0 { i1 - 1 } else { 0 } }
+    let i2 = if closed { (i1 + 1) % n } else { if i1 + 1 < n { i1 + 1 } else { n - 1 } }
+    let i3 = if closed { (i1 + 2) % n } else { if i1 + 2 < n { i1 + 2 } else { n - 1 } }
+    eval_catmull_1d(pts[(i0 * 2).to_u64()], pts[(i1 * 2).to_u64()], pts[(i2 * 2).to_u64()], pts[(i3 * 2).to_u64()], t)
+}
+
+fn eval_actor_path_y(pts: Vec<f64>, u_raw: f64, closed: bool) -> f64 {
+    let n = (pts.len() / 2).to_i32()
+    if n < 2 { return 0.0 }
+    let segs = if closed { n } else { n - 1 }
+    let u_norm = if closed {
+        let f = u_raw - floor_f64(u_raw)
+        if f < 0.0 { f + 1.0 } else { f }
+    } else {
+        clamp_f64(u_raw, 0.0, 0.999999)
+    }
+    let scaled = u_norm * segs.to_f64()
+    let i1 = floor_f64(scaled).to_i32()
+    let t = scaled - i1.to_f64()
+    let i0 = if closed { (i1 - 1 + n) % n } else { if i1 > 0 { i1 - 1 } else { 0 } }
+    let i2 = if closed { (i1 + 1) % n } else { if i1 + 1 < n { i1 + 1 } else { n - 1 } }
+    let i3 = if closed { (i1 + 2) % n } else { if i1 + 2 < n { i1 + 2 } else { n - 1 } }
+    eval_catmull_1d(pts[(i0 * 2 + 1).to_u64()], pts[(i1 * 2 + 1).to_u64()], pts[(i2 * 2 + 1).to_u64()], pts[(i3 * 2 + 1).to_u64()], t)
+}
+
+fn pick_actor_color(name: str, alpha: f64) -> media_ffi.Color {
+    if name == "gold" {
+        return media_ffi.rgb_u8(250, 204, 21, alpha)
+    } else if name == "amber" {
+        return media_ffi.rgb_u8(245, 158, 11, alpha)
+    } else if name == "crimson" {
+        return media_ffi.rgb_u8(239, 68, 68, alpha)
+    } else if name == "cobalt" {
+        return media_ffi.rgb_u8(37, 99, 235, alpha)
+    } else if name == "emerald" {
+        return media_ffi.rgb_u8(16, 185, 129, alpha)
+    } else if name == "sky" {
+        return media_ffi.rgb_u8(56, 189, 248, alpha)
+    } else if name == "purple" {
+        return media_ffi.rgb_u8(147, 51, 234, alpha)
+    }
+    media_ffi.rgb_u8(18, 24, 38, alpha)
+}
+
+fn floor_f64(x: f64) -> f64 {
+    let i = x.to_i64()
+    let f = i.to_f64()
+    if f > x { f - 1.0 } else { f }
+}
+
+fn fract_f64(x: f64) -> f64 {
+    x - floor_f64(x)
+}
+
+fn draw_hand_dot(surf: i32, x: f64, y: f64, r: f64, fill_c: media_ffi.Color, ink_a: f64) needs { media_ffi.NativeMedia } {
+    media_ffi.fill_circle(surf, x, y, r, fill_c)
+    media_ffi.draw_arc(surf, x, y, r, 0.0, 6.28318530718, max_f64(2.2, r * 0.22), media_ffi.rgb_u8(18, 24, 38, ink_a))
+}
+
+fn draw_doodle_actor(
+    surf: i32,
+    a: DoodleActorSpec,
+    wx: f64, wy: f64,
+    t_s: f64,
+    fade: f64,
+    parent_rh: i32,
+    puppet_rh: i32,
+    speech_rms: f64,
+    frame_rhs: Vec<i32>
+) needs { media_ffi.NativeMedia } {
+    if fade <= 0.01 {
+        return ()
+    }
+    // 12 fps subtle hand-drawn flipbook boil jitter!
+    let boil_step = floor_f64(t_s * 12.0)
+    let jx = sin_f64(boil_step * 12.9898 + a.x0) * 1.4
+    let jy = cos_f64(boil_step * 78.233 + a.y0) * 1.4
+    let col = pick_actor_color(a.color, 0.95 * fade)
+    let glow = pick_actor_color(a.color, 0.28 * fade)
+    let ink_c = media_ffi.rgb_u8(18, 24, 38, 0.92 * fade)
+    let n = if a.count > 0 { a.count } else { 6 }
+
+    if a.kind == "linear_stream" {
+        let sx = wx + a.x0
+        let sy = wy + a.y0
+        let ex = wx + a.x1
+        let ey = wy + a.y1
+        let dx = ex - sx
+        let dy = ey - sy
+        let dist = max_f64(hypot_f64(dx, dy), 1.0)
+        let nx = -dy / dist
+        let ny = dx / dist
+        let i: i32 = 0
+        while i < n {
+            let phase = fract_f64(t_s * a.speed + i.to_f64() / n.to_f64())
+            let has_spline = a.path_pts.len() >= 4
+            let is_closed = a.path_mode == "catmull_loop"
+            let env = if has_spline && is_closed {
+                1.0
+            } else {
+                smoothstep(0.0, 0.08, phase) * (1.0 - smoothstep(0.92, 1.0, phase))
+            }
+            let wave = sin_f64(phase * 18.84955 + i.to_f64() * 1.7) * a.ry
+            let px = if has_spline {
+                wx + eval_actor_path_x(a.path_pts, phase, is_closed) + jx
+            } else {
+                lerp(sx, ex, phase) + nx * wave + jx
+            }
+            let py = if has_spline {
+                wy + eval_actor_path_y(a.path_pts, phase, is_closed) + jy
+            } else {
+                lerp(sy, ey, phase) + ny * wave + jy
+            }
+            let prev_ph = if is_closed { fract_f64(phase + 0.97) } else { max_f64(0.0, phase - 0.03) }
+            let tx = if has_spline {
+                wx + eval_actor_path_x(a.path_pts, prev_ph, is_closed) + jx
+            } else {
+                lerp(sx, ex, max_f64(0.0, phase - 0.045)) + nx * wave
+            }
+            let ty = if has_spline {
+                wy + eval_actor_path_y(a.path_pts, prev_ph, is_closed) + jy
+            } else {
+                lerp(sy, ey, max_f64(0.0, phase - 0.045)) + ny * wave
+            }
+            media_ffi.draw_line(surf, tx, ty, px, py, a.size * 0.75, pick_actor_color(a.color, 0.55 * fade * env))
+            media_ffi.fill_circle(surf, px, py, a.size * 1.7, pick_actor_color(a.color, 0.26 * fade * env))
+            draw_hand_dot(surf, px, py, a.size, pick_actor_color(a.color, 0.98 * fade * env), 0.9 * fade * env)
+            i = i + 1
+        }
+    } else if a.kind == "radial_burst" {
+        let cx = wx + a.x0 + jx * 0.5
+        let cy = wy + a.y0 + jy * 0.5
+        let cyc = fract_f64(t_s * a.speed)
+        // 1. Expanding golden-crimson fusion shockwave rings
+        let r_ring = lerp(a.size * 1.5, a.rx * 1.15, ease_out_cubic(cyc))
+        let ring_a = (1.0 - cyc) * 0.85 * fade
+        media_ffi.draw_arc(surf, cx, cy, r_ring, 0.0, 6.28318530718, 5.0 * (1.0 - cyc * 0.5), pick_actor_color(a.color, ring_a))
+        media_ffi.fill_circle(surf, cx, cy, a.size * (2.2 + sin_f64(t_s * 14.0) * 0.45), glow)
+        // 2. 4 Cobalt protons slamming inward into the core repeatedly
+        let p_in = fract_f64(cyc + 0.5)
+        let r_in = lerp(a.rx * 0.92, a.size * 1.2, p_in * p_in)
+        let pi: i32 = 0
+        while pi < 4 {
+            let ang = 0.785398 + pi.to_f64() * 1.570796 + sin_f64(t_s * 2.0 + pi.to_f64()) * 0.12
+            let px = cx + cos_f64(ang) * r_in
+            let py = cy + sin_f64(ang) * r_in
+            draw_hand_dot(surf, px, py, a.size * 0.95, media_ffi.rgb_u8(37, 99, 235, 0.95 * fade * (1.0 - smoothstep(0.88, 1.0, p_in))), 0.92 * fade)
+            pi = pi + 1
+        }
+        // 3. Outward radiating photon pulses
+        let ri: i32 = 0
+        while ri < n {
+            let rp = fract_f64(t_s * a.speed * 1.3 + ri.to_f64() / n.to_f64())
+            let ang = (ri.to_f64() / n.to_f64()) * 6.28318530718
+            let rad = lerp(a.size * 2.0, a.rx * 1.35, rp)
+            let px = cx + cos_f64(ang) * rad + jx
+            let py = cy + sin_f64(ang) * rad + jy
+            let env = smoothstep(0.0, 0.1, rp) * (1.0 - smoothstep(0.75, 1.0, rp))
+            draw_hand_dot(surf, px, py, a.size * 0.72, pick_actor_color(a.color, 0.95 * fade * env), 0.85 * fade * env)
+            ri = ri + 1
+        }
+    } else if a.kind == "random_walk" {
+        let cx = wx + a.x0
+        let cy = wy + a.y0
+        let step_f = t_s * a.speed
+        let cur_hop = floor_f64(step_f).to_i32()
+        let frac = fract_f64(step_f)
+        // Draw fading zigzag trail of the last 7 bounces!
+        let k: i32 = 6
+        while k >= 0 {
+            let h0 = cur_hop - k
+            let h1 = h0 + 1
+            let x_a = cx + sin_f64(h0.to_f64() * 2.39996 + 0.5) * a.rx
+            let y_a = cy + cos_f64(h0.to_f64() * 3.7131 + 1.1) * a.ry
+            let x_b = cx + sin_f64(h1.to_f64() * 2.39996 + 0.5) * a.rx
+            let y_b = cy + cos_f64(h1.to_f64() * 3.7131 + 1.1) * a.ry
+            let seg_a = ((7 - k).to_f64() / 7.0) * 0.85 * fade
+            if k == 0 {
+                let px = lerp(x_a, x_b, frac) + jx
+                let py = lerp(y_a, y_b, frac) + jy
+                media_ffi.draw_line(surf, x_a, y_a, px, py, 4.5, pick_actor_color(a.color, seg_a))
+                media_ffi.fill_circle(surf, px, py, a.size * 2.1, glow)
+                draw_hand_dot(surf, px, py, a.size, col, 0.95 * fade)
+                // Little collision flash at start of hop
+                if frac < 0.25 {
+                    let fa = (1.0 - frac / 0.25) * 0.8 * fade
+                    media_ffi.draw_arc(surf, x_a, y_a, a.size * (1.2 + frac * 6.0), 0.0, 6.28318530718, 3.5, media_ffi.rgb_u8(250, 204, 21, fa))
+                }
+            } else {
+                media_ffi.draw_line(surf, x_a, y_a, x_b, y_b, 3.8, pick_actor_color(a.color, seg_a * 0.65))
+            }
+            k = k - 1
+        }
+    } else if a.kind == "orbit_loop" {
+        let cx = wx + a.x0
+        let cy = wy + a.y0
+        let i: i32 = 0
+        while i < n {
+            let ang = t_s * a.speed * 6.28318530718 + (i.to_f64() / n.to_f64()) * 6.28318530718
+            let px = cx + cos_f64(ang) * a.rx + jx
+            let py = cy + sin_f64(ang) * a.ry + jy
+            let is_rising = sin_f64(ang) < 0.0
+            let pcol = if is_rising { media_ffi.rgb_u8(239, 68, 68, 0.92 * fade) } else { media_ffi.rgb_u8(56, 189, 248, 0.92 * fade) }
+            draw_hand_dot(surf, px, py, a.size, pcol, 0.88 * fade)
+            i = i + 1
+        }
+    } else if a.kind == "buoyant_rise" {
+        let bx = wx + a.x0
+        let by = wy + a.y0
+        let i: i32 = 0
+        while i < n {
+            let phase = fract_f64(t_s * a.speed + i.to_f64() / n.to_f64())
+            let env = smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.82, 1.0, phase))
+            let spread = ((i.to_f64() / max_f64(n.to_f64() - 1.0, 1.0)) - 0.5) * 2.0 * a.rx
+            let px = bx + spread + sin_f64(phase * 12.566 + i.to_f64() * 2.1) * 24.0 + jx
+            let py = by - phase * a.ry + jy
+            let rad = a.size * lerp(0.65, 1.25, phase)
+            draw_hand_dot(surf, px, py, rad, pick_actor_color(a.color, 0.85 * fade * env), 0.90 * fade * env)
+            // Specular bubble highlight dot
+            media_ffi.fill_circle(surf, px - rad * 0.3, py - rad * 0.3, rad * 0.25, media_ffi.rgba(1.0, 1.0, 1.0, 0.9 * fade * env))
+            i = i + 1
+        }
+    } else if a.kind == "hand_ticker" {
+        let cx = wx + a.x0
+        let cy = wy + a.y0
+        let ang = -1.570796 + t_s * a.speed * 6.28318530718
+        let ex = cx + cos_f64(ang) * a.rx
+        let ey = cy + sin_f64(ang) * a.rx
+        media_ffi.draw_line(surf, cx, cy, ex, ey, max_f64(3.5, a.size * 0.45), ink_c)
+        media_ffi.fill_circle(surf, ex, ey, a.size * 0.55, col)
+        media_ffi.fill_circle(surf, cx, cy, a.size * 0.5, ink_c)
+    } else if a.kind == "callout_label" {
+        // Crisp hand-drawn leader arrow + rounded whiteboard pill badge!
+        let tx = wx + a.x0
+        let ty = wy + a.y0
+        let lx = wx + a.x1
+        let ly = wy + a.y1
+        let pop = ease_out_cubic(fade)
+        let cur_x = lerp(lx, tx, pop)
+        let cur_y = lerp(ly, ty, pop)
+        media_ffi.draw_line(surf, lx, ly, cur_x, cur_y, 3.6, col)
+        // Arrowhead at target tip
+        let dx = tx - lx
+        let dy = ty - ly
+        let dist = max_f64(hypot_f64(dx, dy), 1.0)
+        let ux = dx / dist
+        let uy = dy / dist
+        let ax1 = cur_x - ux * 16.0 - uy * 9.0
+        let ay1 = cur_y - uy * 16.0 + ux * 9.0
+        let ax2 = cur_x - ux * 16.0 + uy * 9.0
+        let ay2 = cur_y - uy * 16.0 - ux * 9.0
+        media_ffi.draw_line(surf, cur_x, cur_y, ax1, ay1, 3.6, col)
+        media_ffi.draw_line(surf, cur_x, cur_y, ax2, ay2, 3.6, col)
+        // Pill badge behind label
+        let pw = max_f64(150.0, a.label.len().to_f64() * 23.5 + 56.0)
+        let ph = 46.0
+        media_ffi.fill_rect(surf, lx - pw * 0.5, ly - ph * 0.5, pw, ph, 12.0, media_ffi.rgba(0.99, 0.99, 1.0, 0.96 * fade))
+        media_ffi.stroke_rect(surf, lx - pw * 0.5, ly - ph * 0.5, pw, ph, 12.0, 3.2, col)
+        media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 21", lx - pw * 0.5, ly - 14.0, pw, 1, col, 0.0, 0.0)
+    } else if a.kind == "state_glow" {
+        // Event-triggered optical glow + radiant light rays + optional status pill (e.g. LED: ON!)
+        let cx = wx + a.x0
+        let cy = wy + a.y0
+        let pulse = 1.0 + sin_f64(t_s * 7.5) * 0.12
+        let r_glow = a.rx * pulse
+        media_ffi.fill_radial_glow(surf, cx, cy, 4.0, r_glow * 1.45, pick_actor_color(a.color, 0.48 * fade))
+        media_ffi.fill_radial_glow(surf, cx, cy, 2.0, r_glow * 0.72, media_ffi.rgb_u8(255, 250, 210, 0.65 * fade))
+        let ri: i32 = 0
+        while ri < n {
+            let ang = (ri.to_f64() / n.to_f64()) * 6.28318530718 + sin_f64(t_s * 3.0) * 0.06
+            let r0 = a.rx * 0.48
+            let r1 = a.rx * (0.95 + sin_f64(t_s * 10.0 + ri.to_f64()) * 0.14)
+            media_ffi.draw_line(surf, cx + cos_f64(ang) * r0, cy + sin_f64(ang) * r0, cx + cos_f64(ang) * r1, cy + sin_f64(ang) * r1, 5.2, pick_actor_color(a.color, 0.92 * fade))
+            ri = ri + 1
+        }
+        if !a.label.is_empty() {
+            let pw = max_f64(160.0, a.label.len().to_f64() * 24.5 + 60.0)
+            let lx = wx + a.x1
+            let ly = wy + a.y1
+            media_ffi.fill_rect(surf, lx - pw * 0.5, ly - 24.0, pw, 48.0, 14.0, pick_actor_color(a.color, 0.95 * fade))
+            media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 22", lx - pw * 0.5, ly - 14.0, pw, 1, media_ffi.rgba(1.0, 1.0, 1.0, fade), 0.0, 0.0)
+        }
+    } else if a.kind == "sprite_puppet" {
+        // Detached flying drawn puppet: supports BOTH built-in figure-8 AND arbitrary Catmull-Rom multi-waypoint paths!
+        let rh_use = if puppet_rh >= 0 { puppet_rh } else { parent_rh }
+        if rh_use >= 0 {
+            let has_spline = a.path_pts.len() >= 4
+            let is_closed = a.path_mode != "catmull_once"
+            let sx = wx + a.x0
+            let sy = wy + a.y0
+            let ramp = smoothstep(0.0, 1.0, t_s)
+            // Dashed ink flight trail behind the puppet
+            let ti: i32 = 1
+            while ti <= 34 {
+                let pt_t = t_s - ti.to_f64() * 0.08
+                if pt_t > 0.04 {
+                    let px = if has_spline {
+                        lerp(sx, wx + eval_actor_path_x(a.path_pts, pt_t * a.speed, is_closed), smoothstep(0.0, 1.0, pt_t))
+                    } else {
+                        let pr = smoothstep(0.0, 1.1, pt_t)
+                        let pu = pt_t * a.speed * 2.2
+                        sx + (sin_f64(pu) * a.rx + a.x1) * pr
+                    }
+                    let py = if has_spline {
+                        lerp(sy, wy + eval_actor_path_y(a.path_pts, pt_t * a.speed, is_closed), smoothstep(0.0, 1.0, pt_t))
+                    } else {
+                        let pr = smoothstep(0.0, 1.1, pt_t)
+                        let pu = pt_t * a.speed * 2.2
+                        sy + (sin_f64(pu * 2.0) * a.ry + a.y1) * pr
+                    }
+                    let ta = (1.0 - ti.to_f64() / 35.0) * 0.72 * fade
+                    media_ffi.fill_circle(surf, px, py, 5.0, media_ffi.rgb_u8(71, 85, 105, ta))
+                }
+                ti = ti + 1
+            }
+            let cx = if has_spline {
+                lerp(sx, wx + eval_actor_path_x(a.path_pts, t_s * a.speed, is_closed), ramp)
+            } else {
+                let u = t_s * a.speed * 2.2
+                sx + (sin_f64(u) * a.rx + a.x1) * ramp
+            }
+            let cy = if has_spline {
+                lerp(sy, wy + eval_actor_path_y(a.path_pts, t_s * a.speed, is_closed), ramp)
+            } else {
+                let u = t_s * a.speed * 2.2
+                sy + (sin_f64(u * 2.0) * a.ry + a.y1) * ramp
+            }
+            let dt = 0.03
+            let r2 = smoothstep(0.0, 1.0, t_s + dt)
+            let nx = if has_spline {
+                lerp(sx, wx + eval_actor_path_x(a.path_pts, (t_s + dt) * a.speed, is_closed), r2)
+            } else {
+                let u2 = (t_s + dt) * a.speed * 2.2
+                sx + (sin_f64(u2) * a.rx + a.x1) * r2
+            }
+            let ny = if has_spline {
+                lerp(sy, wy + eval_actor_path_y(a.path_pts, (t_s + dt) * a.speed, is_closed), r2)
+            } else {
+                let u2 = (t_s + dt) * a.speed * 2.2
+                sy + (sin_f64(u2 * 2.0) * a.ry + a.y1) * r2
+            }
+            let ang = atan2_f64(ny - cy, nx - cx) + 1.5707963
+            let flutter = 1.0 + sin_f64(t_s * 150.0) * 0.09
+            let base_sc = if a.size > 0.05 { a.size } else { 0.85 }
+            let active_rh = if frame_rhs.len() > 0 {
+                let ffps = if a.frame_fps > 0.5 { a.frame_fps } else { 10.0 }
+                let fidx = (floor_f64(t_s * ffps).to_i32()) % (frame_rhs.len().to_i32())
+                frame_rhs[fidx.to_u64()]
+            } else {
+                rh_use
+            }
+            media_ffi.raster_draw_puppet(surf, active_rh, cx, cy, base_sc * flutter, base_sc * (2.0 - flutter), ang, fade)
+            let flock_n = if a.count > 1 { a.count } else { 1 }
+            let fk: i32 = 1
+            while fk < flock_n {
+                let offset_t = t_s + (fk.to_f64() / flock_n.to_f64()) * (1.0 / max_f64(a.speed, 0.05))
+                let f_ramp = smoothstep(0.0, 1.0, t_s)
+                let f_off_y = sin_f64(fk.to_f64() * 2.4 + t_s * 3.0) * 38.0
+                let fcx = if has_spline {
+                    lerp(sx, wx + eval_actor_path_x(a.path_pts, offset_t * a.speed, is_closed), f_ramp)
+                } else {
+                    sx + (sin_f64(offset_t * a.speed * 2.2) * a.rx + a.x1) * f_ramp
+                }
+                let fcy = if has_spline {
+                    lerp(sy, wy + eval_actor_path_y(a.path_pts, offset_t * a.speed, is_closed) + f_off_y, f_ramp)
+                } else {
+                    sy + (sin_f64(offset_t * a.speed * 4.4) * a.ry + a.y1 + f_off_y) * f_ramp
+                }
+                let fnx = if has_spline {
+                    lerp(sx, wx + eval_actor_path_x(a.path_pts, (offset_t + dt) * a.speed, is_closed), f_ramp)
+                } else {
+                    sx + (sin_f64((offset_t + dt) * a.speed * 2.2) * a.rx + a.x1) * f_ramp
+                }
+                let fny = if has_spline {
+                    lerp(sy, wy + eval_actor_path_y(a.path_pts, (offset_t + dt) * a.speed, is_closed) + f_off_y, f_ramp)
+                } else {
+                    sy + (sin_f64((offset_t + dt) * a.speed * 4.4) * a.ry + a.y1 + f_off_y) * f_ramp
+                }
+                let fang = atan2_f64(fny - fcy, fnx - fcx) + 1.5707963
+                let fflut = 1.0 + sin_f64(t_s * 150.0 + fk.to_f64() * 1.9) * 0.09
+                let fsc = base_sc * (0.86 + (fk % 2).to_f64() * 0.14)
+                media_ffi.raster_draw_puppet(surf, active_rh, fcx, fcy, fsc * fflut, fsc * (2.0 - fflut), fang, fade)
+                fk = fk + 1
+            }
+        }
+    } else if a.kind == "rig_character" {
+        // Hema v2.2.0 Pure-Vector Studio Character Rig Engine (C99 + Cairo Bezier 2-bone IK + 6-shape phoneme lip-sync!)
+        // Supports "<preset>" or "<preset>:<action>" in path_mode:
+        // Presets: bearded_man (0), woman_scientist (1), business_woman (2), student_youth (3),
+        //          engineer_builder (4), stick_beard (5), stickman (6)
+        // Actions: talk (0), walk (1), point_right (2), point_left (3), wave (4), think (5), celebrate (6)
+        let has_spline = a.path_pts.len() >= 4
+        let is_closed = a.path_mode == "catmull_loop"
+        let cx = if has_spline {
+            wx + eval_actor_path_x(a.path_pts, t_s * a.speed, is_closed)
+        } else {
+            wx + lerp(a.x0, a.x1, clamp_f64(t_s * a.speed, 0.0, 1.0))
+        }
+        let cy = if has_spline {
+            wy + eval_actor_path_y(a.path_pts, t_s * a.speed, is_closed)
+        } else {
+            wy + lerp(a.y0, a.y1, clamp_f64(t_s * a.speed, 0.0, 1.0))
+        }
+        let moving = (has_spline && a.speed > 0.01) || (a.speed > 0.01 && t_s * a.speed < 0.98 && (abs_f64(a.x1 - a.x0) + abs_f64(a.y1 - a.y0)) > 5.0)
+        let sc = if a.size > 0.2 { a.size } else { 1.0 }
+
+        // Parse preset_id from path_mode (prefix match)
+        let pm = a.path_mode
+        let preset_id: i32 = if pm.starts_with("bearded_man") { 0 }
+            else if pm.starts_with("woman_scientist") { 1 }
+            else if pm.starts_with("business_woman") { 2 }
+            else if pm.starts_with("student_youth") { 3 }
+            else if pm.starts_with("engineer_builder") { 4 }
+            else if pm.starts_with("stick_beard") { 5 }
+            else if pm.starts_with("stickman") { 6 }
+            else if puppet_rh >= 0 { -1 }
+            else { 6 }
+
+        // Parse action_id from ":<action>" suffix
+        let base_action: i32 = if pm.ends_with(":walk") { 1 }
+            else if pm.ends_with(":point_right") { 2 }
+            else if pm.ends_with(":point_left") { 3 }
+            else if pm.ends_with(":wave") { 4 }
+            else if pm.ends_with(":think") { 5 }
+            else if pm.ends_with(":celebrate") { 6 }
+            else { 0 }
+
+        // Automatic Walk -> Arrive -> Pose!
+        let final_action: i32 = if moving { 1 } else { base_action }
+
+        if preset_id >= 0 {
+            media_ffi.draw_studio_character(surf, preset_id, final_action, cx, cy, sc, t_s, speech_rms, fade)
+            if !a.label.is_empty() {
+                let pw = max_f64(165.0, a.label.len().to_f64() * 15.2 + 44.0)
+                let ly = cy + 258.0 * sc
+                media_ffi.fill_rect(surf, cx - pw * 0.5, ly - 21.0, pw, 42.0, 12.0, media_ffi.rgba(0.99, 0.99, 1.0, 0.96 * fade))
+                media_ffi.stroke_rect(surf, cx - pw * 0.5, ly - 21.0, pw, 42.0, 12.0, 2.8, col)
+                media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 15", cx - pw * 0.5, ly - 9.0, pw, 1, col, 0.0, 0.0)
+            }
+        } else {
+            // Custom external user sprite fallback
+            let breath = sin_f64(t_s * 2.4) * 0.018
+            let talk_pop = speech_rms * 0.045
+            let walk_bob = if moving { abs_f64(sin_f64(t_s * 8.5)) * 14.0 * sc } else { 0.0 }
+            let tilt = if moving { sin_f64(t_s * 8.5) * 0.045 } else { sin_f64(t_s * 1.6) * 0.018 }
+            media_ffi.fill_circle(surf, cx, cy + 255.0 * sc, 72.0 * sc, media_ffi.rgb_u8(15, 23, 42, 0.10 * fade))
+            media_ffi.raster_draw_puppet(surf, puppet_rh, cx, cy - walk_bob, sc * (1.0 - breath + talk_pop * 0.5), sc * (1.0 + breath + talk_pop), tilt, fade)
+            if !a.label.is_empty() {
+                let pw = max_f64(180.0, a.label.len().to_f64() * 21.5 + 52.0)
+                let ly = cy + 292.0 * sc
+                media_ffi.fill_rect(surf, cx - pw * 0.5, ly - 22.0, pw, 44.0, 12.0, media_ffi.rgba(0.99, 0.99, 1.0, 0.96 * fade))
+                media_ffi.stroke_rect(surf, cx - pw * 0.5, ly - 22.0, pw, 44.0, 12.0, 3.0, col)
+                media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 19", cx - pw * 0.5, ly - 11.0, pw, 1, col, 0.0, 0.0)
+            }
+        }
+    } else if a.kind == "physics_swarm" {
+        let bx = wx + a.x0
+        let by = wy + a.y0
+        let hw = max_f64(120.0, a.rx)
+        let hh = max_f64(100.0, a.ry)
+        let rad = max_f64(12.0, a.size)
+        let nb = if a.count > 2 && a.count <= 28 { a.count } else { 18 }
+        let spd = max_f64(80.0, a.speed * 260.0)
+
+        media_ffi.fill_rect(surf, bx - hw, by - hh, hw * 2.0, hh * 2.0, 18.0, media_ffi.rgb_u8(241, 245, 249, 0.85 * fade))
+        media_ffi.stroke_rect(surf, bx - hw, by - hh, hw * 2.0, hh * 2.0, 18.0, 5.0, media_ffi.rgb_u8(30, 41, 59, 0.92 * fade))
+
+        let px_v: Vec<f64> = Vec.new()
+        let py_v: Vec<f64> = Vec.new()
+        let vx_v: Vec<f64> = Vec.new()
+        let vy_v: Vec<f64> = Vec.new()
+        let bi: i32 = 0
+        while bi < nb {
+            let cols = 5
+            let gx = (bi % cols).to_f64()
+            let gy = (bi / cols).to_f64()
+            let ix = -hw * 0.72 + gx * (hw * 1.44 / 4.0)
+            let iy = -hh * 0.68 + gy * (hh * 1.36 / 3.5)
+            let ang = bi.to_f64() * 2.39996
+            px_v.push(ix)
+            py_v.push(iy)
+            vx_v.push(cos_f64(ang) * spd)
+            vy_v.push(sin_f64(ang) * spd)
+            bi = bi + 1
+        }
+
+        let raw_steps = (t_s * 30.0).to_i32()
+        let steps = if raw_steps > 300 { 300 } else { raw_steps }
+        let dt = 1.0 / 30.0
+        let s: i32 = 0
+        while s < steps {
+            let i: i32 = 0
+            while i < nb {
+                let ui = i.to_u64()
+                let nx = px_v[ui] + vx_v[ui] * dt
+                let ny = py_v[ui] + vy_v[ui] * dt
+                let nvx = vx_v[ui]
+                let nvy = vy_v[ui]
+                if nx < -hw + rad { nx = -hw + rad; nvx = abs_f64(nvx) }
+                if nx > hw - rad { nx = hw - rad; nvx = -abs_f64(nvx) }
+                if ny < -hh + rad { ny = -hh + rad; nvy = abs_f64(nvy) }
+                if ny > hh - rad { ny = hh - rad; nvy = -abs_f64(nvy) }
+                px_v[ui] = nx; py_v[ui] = ny; vx_v[ui] = nvx; vy_v[ui] = nvy
+                i = i + 1
+            }
+            let i1: i32 = 0
+            while i1 < nb {
+                let j1 = i1 + 1
+                while j1 < nb {
+                    let u1 = i1.to_u64()
+                    let u2 = j1.to_u64()
+                    let dx = px_v[u2] - px_v[u1]
+                    let dy = py_v[u2] - py_v[u1]
+                    let d2 = dx * dx + dy * dy
+                    let min_d = rad * 2.0
+                    if d2 > 0.0001 && d2 < min_d * min_d {
+                        let d = hypot_f64(dx, dy)
+                        let nx = dx / d
+                        let ny = dy / d
+                        let ov = (min_d - d) * 0.5
+                        px_v[u1] = px_v[u1] - nx * ov
+                        py_v[u1] = py_v[u1] - ny * ov
+                        px_v[u2] = px_v[u2] + nx * ov
+                        py_v[u2] = py_v[u2] + ny * ov
+                        let rvx = vx_v[u2] - vx_v[u1]
+                        let rvy = vy_v[u2] - vy_v[u1]
+                        let vn = rvx * nx + rvy * ny
+                        if vn < 0.0 {
+                            vx_v[u1] = vx_v[u1] + vn * nx
+                            vy_v[u1] = vy_v[u1] + vn * ny
+                            vx_v[u2] = vx_v[u2] - vn * nx
+                            vy_v[u2] = vy_v[u2] - vn * ny
+                        }
+                    }
+                    j1 = j1 + 1
+                }
+                i1 = i1 + 1
+            }
+            s = s + 1
+        }
+
+        let di: i32 = 0
+        while di < nb {
+            let ui = di.to_u64()
+            let x = bx + px_v[ui]
+            let y = by + py_v[ui]
+            let pcol = if di % 3 == 0 { media_ffi.rgb_u8(239, 68, 68, 0.95 * fade) } else if di % 3 == 1 { media_ffi.rgb_u8(37, 99, 235, 0.95 * fade) } else { media_ffi.rgb_u8(16, 185, 129, 0.95 * fade) }
+            media_ffi.draw_line(surf, x, y, x + vx_v[ui] * 0.14, y + vy_v[ui] * 0.14, 3.0, media_ffi.rgb_u8(71, 85, 105, 0.55 * fade))
+            media_ffi.fill_circle(surf, x, y, rad + 2.5, media_ffi.rgb_u8(15, 23, 42, 0.85 * fade))
+            media_ffi.fill_circle(surf, x, y, rad, pcol)
+            media_ffi.fill_circle(surf, x - rad * 0.3, y - rad * 0.3, rad * 0.28, media_ffi.rgba(1.0, 1.0, 1.0, 0.75 * fade))
+            di = di + 1
+        }
+        if !a.label.is_empty() {
+            let pw = max_f64(220.0, a.label.len().to_f64() * 21.0 + 52.0)
+            media_ffi.fill_rect(surf, bx - pw * 0.5, by - hh - 58.0, pw, 44.0, 12.0, media_ffi.rgba(0.99, 0.99, 1.0, 0.96 * fade))
+            media_ffi.stroke_rect(surf, bx - pw * 0.5, by - hh - 58.0, pw, 44.0, 12.0, 3.0, col)
+            media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 20", bx - pw * 0.5, by - hh - 46.0, pw, 1, col, 0.0, 0.0)
+        }
+    } else if a.kind == "circuit_sim" {
+        let led_x = wx + a.x0
+        let led_y = wy + a.y0
+        let osc_x = wx + a.x1
+        let osc_y = wy + a.y1
+        let tau = max_f64(0.8, a.speed)
+        let t_open = if a.end_s > a.trigger_s + 0.5 { a.end_s - a.trigger_s } else { 5.0 }
+        let discharging = t_s > t_open
+        let v_peak = 1.0 - exp_neg_f64(t_open / tau)
+        let vc = if !discharging {
+            1.0 - exp_neg_f64(t_s / tau)
+        } else {
+            v_peak * exp_neg_f64((t_s - t_open) / tau)
+        }
+        if vc > 0.04 {
+            let r_glow = max_f64(110.0, a.rx) * (0.45 + 0.75 * vc)
+            media_ffi.fill_radial_glow(surf, led_x, led_y, 4.0, r_glow * 1.4, pick_actor_color(a.color, 0.55 * vc * fade))
+            media_ffi.fill_radial_glow(surf, led_x, led_y, 2.0, r_glow * 0.7, media_ffi.rgb_u8(255, 250, 210, 0.75 * vc * fade))
+            let ri: i32 = 0
+            while ri < 12 {
+                let ang = (ri.to_f64() / 12.0) * 6.28318530718
+                let r0 = r_glow * 0.42
+                let r1 = r_glow * (0.65 + 0.45 * vc)
+                media_ffi.draw_line(surf, led_x + cos_f64(ang) * r0, led_y + sin_f64(ang) * r0, led_x + cos_f64(ang) * r1, led_y + sin_f64(ang) * r1, 4.8, pick_actor_color(a.color, 0.92 * vc * fade))
+                ri = ri + 1
+            }
+        }
+        let ow = 440.0
+        let oh = 230.0
+        let ox0 = osc_x - ow * 0.5
+        let oy0 = osc_y - oh * 0.5
+        media_ffi.fill_rect(surf, ox0, oy0, ow, oh, 16.0, media_ffi.rgb_u8(15, 23, 42, 0.94 * fade))
+        media_ffi.stroke_rect(surf, ox0, oy0, ow, oh, 16.0, 3.5, pick_actor_color(a.color, fade))
+        let gx0 = ox0 + 36.0
+        let gx1 = ox0 + ow - 26.0
+        let gy0 = oy0 + oh - 36.0
+        let gy1 = oy0 + 54.0
+        media_ffi.draw_line(surf, gx0, gy0, gx1, gy0, 2.5, media_ffi.rgb_u8(148, 163, 184, 0.7 * fade))
+        media_ffi.draw_line(surf, gx0, gy0, gx0, gy1, 2.5, media_ffi.rgb_u8(148, 163, 184, 0.7 * fade))
+        let t_win = max_f64(8.0, t_open * 1.9)
+        let n_seg = 54
+        let si: i32 = 0
+        while si < n_seg {
+            let ts0 = (si.to_f64() / n_seg.to_f64()) * min_f64(t_s, t_win)
+            let ts1 = ((si + 1).to_f64() / n_seg.to_f64()) * min_f64(t_s, t_win)
+            let v0 = if ts0 <= t_open { 1.0 - exp_neg_f64(ts0 / tau) } else { v_peak * exp_neg_f64((ts0 - t_open) / tau) }
+            let v1 = if ts1 <= t_open { 1.0 - exp_neg_f64(ts1 / tau) } else { v_peak * exp_neg_f64((ts1 - t_open) / tau) }
+            let px0 = lerp(gx0, gx1, ts0 / t_win)
+            let py0 = lerp(gy0, gy1, v0)
+            let px1 = lerp(gx0, gx1, ts1 / t_win)
+            let py1 = lerp(gy0, gy1, v1)
+            media_ffi.draw_line(surf, px0, py0, px1, py1, 4.2, media_ffi.rgb_u8(56, 189, 248, 0.96 * fade))
+            si = si + 1
+        }
+        let cur_px = lerp(gx0, gx1, clamp_f64(t_s / t_win, 0.0, 1.0))
+        let cur_py = lerp(gy0, gy1, vc)
+        media_ffi.fill_circle(surf, cur_px, cur_py, 7.5, media_ffi.rgb_u8(250, 204, 21, fade))
+        let st_txt = if !discharging { "RC ODE: CHARGING Vc(t)" } else { "RC ODE: DISCHARGING Vc(t)" }
+        let st_col = if !discharging { media_ffi.rgb_u8(52, 211, 153, fade) } else { media_ffi.rgb_u8(251, 191, 36, fade) }
+        media_ffi.draw_text(surf, st_txt, "DejaVu Sans Bold 18", ox0 + 16.0, oy0 + 16.0, ow - 32.0, 1, st_col, 0.0, 0.0)
+    } else if a.kind == "mesh_3d" {
+        // Hema v2.1.0 Native C99 Z-Sorted 3D Mesh + Orbit Camera Actor!
+        let cx = wx + a.x0
+        let cy = wy + a.y0
+        let sc = max_f64(60.0, a.rx)
+        let kid: i32 = if a.path_mode == "dna_helix" { 0 } else if a.path_mode == "molecule" { 1 } else if a.path_mode == "planet" { 2 } else { 3 }
+        let yaw = t_s * max_f64(0.2, a.speed) * 1.15
+        let pitch = 0.28 + sin_f64(t_s * 0.7) * 0.16
+        let roll = sin_f64(t_s * 0.45) * 0.08
+        media_ffi.draw_mesh_3d(surf, kid, cx, cy, sc, yaw, pitch, roll, col)
+        if !a.label.is_empty() {
+            let pw = max_f64(180.0, a.label.len().to_f64() * 21.5 + 52.0)
+            let ly = cy + sc * 1.48
+            media_ffi.fill_rect(surf, cx - pw * 0.5, ly - 22.0, pw, 44.0, 12.0, media_ffi.rgba(0.99, 0.99, 1.0, 0.96 * fade))
+            media_ffi.stroke_rect(surf, cx - pw * 0.5, ly - 22.0, pw, 44.0, 12.0, 3.0, col)
+            media_ffi.draw_text(surf, a.label, "DejaVu Sans Bold 19", cx - pw * 0.5, ly - 11.0, pw, 1, col, 0.0, 0.0)
+        }
+    }
+}
+
+pub fn render_infinite_canvas_mp4(
+    spec: InfiniteCanvasSpec,
+    out_path: str
+) -> RenderStats needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let t0 = media_ffi.wall_time_ms()
+    let board_bg = media_ffi.rgb_u8(249, 250, 252, 1.0)
+    let ink = media_ffi.rgb_u8(18, 24, 38, 0.96)
+    let slate = media_ffi.rgb_u8(71, 85, 105, 0.92)
+    let cobalt = media_ffi.rgb_u8(29, 78, 216, 0.96)
+    let crimson = media_ffi.rgb_u8(220, 38, 38, 0.96)
+    let emerald = media_ffi.rgb_u8(5, 150, 105, 0.96)
+    let amber = media_ffi.rgb_u8(217, 119, 6, 0.96)
+
+    let fps = if spec.fps > 0 { spec.fps } else { 30 }
+    let dur_s = max_f64(spec.total_dur_s, 2.0)
+
+    // Pre-compile every node in world coordinates
+    let compiled: Vec<CompiledCanvasNode> = Vec.with_capacity(spec.nodes.len())
+    let all_foley_strokes: Vec<DoodleStroke> = Vec.new()
+    let ni: u64 = 0
+    while ni < spec.nodes.len() {
+        let nd = spec.nodes[ni]
+        let acc_col = pick_accent_color(nd.accent)
+        let strokes: Vec<DoodleStroke> = Vec.new()
+        let rh: i32 = -1
+        let st_x: f64 = nd.wx - 740.0
+        let st_y: f64 = nd.wy - 300.0
+        let st_w: f64 = 1480.0
+        let st_h: f64 = 720.0
+
+        // Optional sweeping connector arrow from previous station on the infinite canvas
+        if nd.has_connector {
+            let cx0 = nd.connect_from_x
+            let cy0 = nd.connect_from_y
+            let dx = nd.wx - cx0
+            let dy = nd.wy - cy0
+            let dist = max_f64(hypot_f64(dx, dy), 1.0)
+            let ex = nd.wx - (dx / dist) * 860.0
+            let ey = nd.wy - (dy / dist) * 470.0
+            append_doodle_arrow(mut strokes, cx0, cy0, ex, ey, 7.0, acc_col)
+        }
+
+        if nd.kind == "flowchart" {
+            // World-space 3-box flowchart centered at (nd.wx, nd.wy)
+            let ox = nd.wx - 960.0
+            let oy = nd.wy - 540.0
+            append_centered_stroke_text(mut strokes, nd.title, nd.wx, oy + 76.0, 62.0, 7.2, ink)
+            let tw = stroke_text_width(nd.title, 62.0)
+            let ux0 = nd.wx - tw * 0.54
+            let ux1 = nd.wx + tw * 0.54
+            append_cubic_bezier(mut strokes, ux0, oy + 160.0, lerp(ux0, ux1, 0.35), oy + 146.0, lerp(ux0, ux1, 0.65), oy + 170.0, ux1, oy + 156.0, 26, 5.6, acc_col)
+
+            // Box 1
+            append_doodle_box(mut strokes, ox + 120.0, oy + 255.0, 440.0, 460.0, 6.2, cobalt)
+            append_doodle_icon(mut strokes, "lightning", ox + 340.0, oy + 425.0, 145.0, 6.5, cobalt)
+            append_centered_stroke_text(mut strokes, nd.item1, ox + 340.0, oy + 568.0, 32.0, 4.6, ink)
+            append_centered_stroke_text(mut strokes, "15M DEG FUSION", ox + 340.0, oy + 634.0, 24.0, 3.6, slate)
+            append_doodle_arrow(mut strokes, ox + 580.0, oy + 485.0, ox + 720.0, oy + 485.0, 6.2, crimson)
+
+            // Box 2
+            append_doodle_box(mut strokes, ox + 740.0, oy + 255.0, 440.0, 460.0, 6.2, crimson)
+            append_doodle_icon(mut strokes, "chart", ox + 960.0, oy + 425.0, 145.0, 6.5, crimson)
+            append_centered_stroke_text(mut strokes, nd.item2, ox + 960.0, oy + 568.0, 32.0, 4.6, ink)
+            append_centered_stroke_text(mut strokes, "100000+ YEARS", ox + 960.0, oy + 634.0, 24.0, 3.6, slate)
+            append_doodle_arrow(mut strokes, ox + 1200.0, oy + 485.0, ox + 1340.0, oy + 485.0, 6.2, emerald)
+
+            // Box 3
+            append_doodle_box(mut strokes, ox + 1360.0, oy + 255.0, 440.0, 460.0, 6.2, emerald)
+            append_doodle_icon(mut strokes, "rocket", ox + 1580.0, oy + 425.0, 145.0, 6.5, emerald)
+            append_centered_stroke_text(mut strokes, nd.item3, ox + 1580.0, oy + 568.0, 32.0, 4.6, ink)
+            append_centered_stroke_text(mut strokes, "8 MIN 20 SEC", ox + 1580.0, oy + 634.0, 24.0, 3.6, slate)
+
+            if !nd.footer.is_empty() {
+                append_centered_stroke_text(mut strokes, nd.footer, nd.wx, oy + 825.0, 36.0, 4.8, cobalt)
+                let fw = stroke_text_width(nd.footer, 36.0)
+                append_cubic_bezier(mut strokes, nd.wx - fw * 0.52, oy + 890.0, nd.wx - fw * 0.18, oy + 876.0, nd.wx + fw * 0.18, oy + 902.0, nd.wx + fw * 0.52, oy + 886.0, 24, 4.8, amber)
+            }
+        } else if nd.kind == "image_reveal" {
+            let oy = nd.wy - 540.0
+            append_centered_stroke_text(mut strokes, nd.title, nd.wx, oy + 52.0, 52.0, 6.4, ink)
+            let tw = stroke_text_width(nd.title, 52.0)
+            let ux0 = nd.wx - tw * 0.52
+            let ux1 = nd.wx + tw * 0.52
+            append_cubic_bezier(mut strokes, ux0, oy + 126.0, lerp(ux0, ux1, 0.35), oy + 114.0, lerp(ux0, ux1, 0.65), oy + 136.0, ux1, oy + 124.0, 24, 5.2, acc_col)
+            if !nd.subtitle.is_empty() {
+                append_centered_stroke_text(mut strokes, nd.subtitle, nd.wx, oy + 936.0, 32.0, 4.4, acc_col)
+            }
+            if !nd.image_path.is_empty() {
+                st_x = nd.wx - 740.0
+                st_y = oy + 152.0
+                st_w = 1480.0
+                st_h = 755.0
+                rh = media_ffi.raster_open(nd.image_path, st_x, st_y, st_w, st_h, 105)
+                if rh >= 0 {
+                    let n_tr = media_ffi.raster_stroke_count(rh)
+                    let si: i32 = 0
+                    while si < n_tr {
+                        let pts = media_ffi.raster_get_stroke(rh, si)
+                        if pts.len() >= 4 {
+                            let s_len = polyline_length(pts.view_of())
+                            if s_len > 1.0 {
+                                strokes.push(DoodleStroke {
+                                    pts_xy: move pts, total_len: s_len, stroke_w: 3.4, color: ink,
+                                    start_s: 0.0, end_s: 0.0, is_eraser: false,
+                                })
+                            }
+                        }
+                        si = si + 1
+                    }
+                }
+            }
+        } else if nd.kind == "revisit_callout" {
+            // Draws a bold crimson highlight ring & callout directly over an earlier station!
+            append_circle_callout(mut strokes, nd.wx, nd.wy - 20.0, 320.0, 290.0, 8.5, crimson)
+            append_centered_stroke_text(mut strokes, nd.title, nd.wx, nd.wy + 335.0, 44.0, 6.0, crimson)
+            let tw = stroke_text_width(nd.title, 44.0)
+            append_cubic_bezier(mut strokes, nd.wx - tw * 0.52, nd.wy + 402.0, nd.wx, nd.wy + 392.0, nd.wx, nd.wy + 412.0, nd.wx + tw * 0.52, nd.wy + 400.0, 22, 5.2, amber)
+        } else if nd.kind == "stage_canvas" {
+            let ac = pick_accent_color(nd.accent)
+            if !nd.title.is_empty() {
+                append_centered_stroke_text(mut strokes, nd.title, nd.wx, nd.wy - 455.0, 48.0, 4.4, ink)
+                let tw = nd.title.len().to_f64() * 27.0
+                append_cubic_bezier(mut strokes, nd.wx - tw * 0.5, nd.wy - 388.0, nd.wx - tw * 0.16, nd.wy - 394.0, nd.wx + tw * 0.16, nd.wy - 383.0, nd.wx + tw * 0.5, nd.wy - 390.0, 22, 4.6, ac)
+            }
+            if !nd.footer.is_empty() {
+                append_centered_stroke_text(mut strokes, nd.footer, nd.wx, nd.wy + 448.0, 26.0, 3.0, ac)
+            }
+        } else if nd.kind == "overview_zoomout" {
+            // Giant grand banner above the entire zoomed-out mind-map!
+            let banner_y = nd.wy - 1750.0
+            append_centered_stroke_text(mut strokes, nd.title, nd.wx, banner_y, 210.0, 24.0, ink)
+            let tw = stroke_text_width(nd.title, 210.0)
+            let ux0 = nd.wx - tw * 0.52
+            let ux1 = nd.wx + tw * 0.52
+            append_cubic_bezier(mut strokes, ux0, banner_y + 265.0, lerp(ux0, ux1, 0.35), banner_y + 230.0, lerp(ux0, ux1, 0.65), banner_y + 295.0, ux1, banner_y + 255.0, 28, 22.0, crimson)
+            append_cubic_bezier(mut strokes, ux0 + 140.0, banner_y + 320.0, lerp(ux0, ux1, 0.35), banner_y + 290.0, lerp(ux0, ux1, 0.65), banner_y + 345.0, ux1 - 140.0, banner_y + 312.0, 24, 16.0, amber)
+            if !nd.footer.is_empty() {
+                append_centered_stroke_text(mut strokes, nd.footer, nd.wx, nd.wy + 1620.0, 170.0, 20.0, cobalt)
+            }
+        }
+
+        let p_handles: Vec<i32> = Vec.with_capacity(nd.actors.len())
+        let f_handles: Vec<Vec<i32>> = Vec.new()
+        let phi: u64 = 0
+        while phi < nd.actors.len() {
+            let act = nd.actors[phi]
+            if (act.kind == "sprite_puppet" || act.kind == "rig_character") && !act.sprite_path.is_empty() {
+                let prh = media_ffi.raster_open(act.sprite_path, -220.0, -290.0, 440.0, 580.0, 12)
+                p_handles.push(prh)
+            } else if act.kind == "rig_character" && act.path_mode == "bearded_man" {
+                p_handles.push(media_ffi.raster_open("assets/characters/bearded_man.jpg", -220.0, -290.0, 440.0, 580.0, 12))
+            } else if act.kind == "rig_character" && act.path_mode == "woman_scientist" {
+                p_handles.push(media_ffi.raster_open("assets/characters/woman_scientist.jpg", -220.0, -290.0, 440.0, 580.0, 12))
+            } else if act.kind == "rig_character" && act.path_mode == "business_woman" {
+                p_handles.push(media_ffi.raster_open("assets/characters/business_woman.jpg", -220.0, -290.0, 440.0, 580.0, 12))
+            } else if act.kind == "rig_character" && act.path_mode == "student_youth" {
+                p_handles.push(media_ffi.raster_open("assets/characters/student_youth.jpg", -220.0, -290.0, 440.0, 580.0, 12))
+            } else if act.kind == "rig_character" && act.path_mode == "engineer_builder" {
+                p_handles.push(media_ffi.raster_open("assets/characters/engineer_builder.jpg", -220.0, -290.0, 440.0, 580.0, 12))
+            } else {
+                p_handles.push(-1)
+            }
+            let flist: Vec<i32> = Vec.new()
+            let sfi: u64 = 0
+            while sfi < act.sprite_frames.len() {
+                let fp = act.sprite_frames[sfi]
+                if !fp.is_empty() {
+                    let fh = media_ffi.raster_open(fp, -220.0, -220.0, 440.0, 440.0, 12)
+                    if fh >= 0 { flist.push(fh) }
+                }
+                sfi = sfi + 1
+            }
+            f_handles.push(move flist)
+            phi = phi + 1
+        }
+        let draw_begin = nd.start_s + nd.pan_dur_s * 0.72
+        let raw_tl = build_doodle_timeline(move strokes, 2200.0, 0.0)
+        let fitted_tl = fit_doodle_timeline(raw_tl, draw_begin, max_f64(draw_begin + 0.5, nd.draw_end_s))
+
+        let fi: u64 = 0
+        while fi < fitted_tl.strokes.len() {
+            all_foley_strokes.push(fitted_tl.strokes[fi].clone())
+            fi = fi + 1
+        }
+
+        compiled.push(CompiledCanvasNode {
+            kind: nd.kind.clone(),
+            wx: nd.wx,
+            wy: nd.wy,
+            cam_zoom: nd.cam_zoom,
+            pan_dur_s: nd.pan_dur_s,
+            start_s: nd.start_s,
+            draw_end_s: nd.draw_end_s,
+            reveal_end_s: nd.reveal_end_s,
+            tl: move fitted_tl,
+            raster_handle: rh,
+            stage_x: st_x,
+            stage_y: st_y,
+            stage_w: st_w,
+            stage_h: st_h,
+            dynamic: nd.dynamic,
+            actors: nd.actors.clone(),
+            detach_at_s: nd.detach_at_s,
+            depth_z: if nd.depth_z > 0.05 { nd.depth_z } else { 1.0 },
+            puppet_handles: move p_handles,
+            frame_handles: move f_handles,
+        })
+        ni = ni + 1
+    }
+
+    // =========================================================================
+    // RENDER INFINITE CANVAS VIDEO FRAMES (1920x1080 @ spec.fps)
+    // =========================================================================
+    let surf = media_ffi.create_surface(1920, 1080, 1)?
+    let enc = media_ffi.open_encoder(out_path, 1920, 1080, fps, 6000, true)?
+    let spr_pen = media_ffi.load_png("assets/hands/marker_hand_right.png")
+
+    let total_frames = (dur_s * fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / fps.to_f64()
+
+        // 1. Compute smooth camera (cam_x, cam_y, cam_zoom) from active node
+        let active_idx: u64 = 0
+        let k: u64 = 0
+        while k < compiled.len() {
+            if t_s >= compiled[k].start_s {
+                active_idx = k
+            }
+            k = k + 1
+        }
+        let cur = compiled[active_idx]
+        let cam_x = cur.wx
+        let cam_y = cur.wy
+        let cam_zoom = cur.cam_zoom
+        if active_idx > 0 && cur.pan_dur_s > 0.05 && t_s < cur.start_s + cur.pan_dur_s {
+            let prev = compiled[active_idx - 1]
+            let pp = ease_in_out_cubic(clamp_f64((t_s - cur.start_s) / cur.pan_dur_s, 0.0, 1.0))
+            cam_x = lerp(prev.wx, cur.wx, pp)
+            cam_y = lerp(prev.wy, cur.wy, pp)
+            // Log-zoom interpolation feels super cinematic during big zoom-outs!
+            let z0 = max_f64(prev.cam_zoom, 0.08)
+            let z1 = max_f64(cur.cam_zoom, 0.08)
+            cam_zoom = lerp(z0, z1, pp)
+        }
+
+        // 2. Screen-space base whiteboard fill + soft studio key light
+        media_ffi.clear(surf, board_bg)
+        media_ffi.fill_radial_glow(surf, 1920.0 * 0.25, 1080.0 * 0.16, 10.0, 1920.0 * 0.60, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+
+        // 3. Enter infinite world-space camera transform!
+        media_ffi.camera_begin(surf, cam_x, cam_y, cam_zoom)
+        media_ffi.draw_world_grid(surf, cam_x, cam_y, cam_zoom, 64.0, 0.85, media_ffi.rgba(0.08, 0.14, 0.25, 0.045))
+
+        // Viewport bounds in world space for fast O(1) frustum culling
+        let vis_hw = (960.0 / max_f64(cam_zoom, 0.08)) + 1250.0
+        let vis_hh = (540.0 / max_f64(cam_zoom, 0.08)) + 850.0
+
+        // Draw all started nodes visible inside the camera frustum
+        let j: u64 = 0
+        while j < compiled.len() {
+            let nd = compiled[j]
+            if t_s >= nd.start_s {
+                let in_view = (nd.kind == "overview_zoomout") ||
+                    (abs_f64(nd.wx - cam_x) <= vis_hw && abs_f64(nd.wy - cam_y) <= vis_hh)
+                if in_view {
+                    let use_parallax = abs_f64(nd.depth_z - 1.0) > 0.01
+                    if use_parallax {
+                        media_ffi.camera_end(surf)
+                        let px_cam = lerp(nd.wx, cam_x, nd.depth_z)
+                        let py_cam = lerp(nd.wy, cam_y, nd.depth_z)
+                        media_ffi.camera_begin(surf, px_cam, py_cam, cam_zoom)
+                    }
+                    let detached = nd.detach_at_s > 0.0 && t_s >= nd.detach_at_s
+                    let static_alpha = if detached { 0.0 } else { 1.0 }
+                    // Color wash reveal if this node has a raster illustration
+                    let rev_p = 0.0
+                    if !detached && nd.raster_handle >= 0 && nd.reveal_end_s > nd.draw_end_s && t_s > nd.draw_end_s {
+                        rev_p = ease_in_out_cubic(clamp_f64((t_s - nd.draw_end_s) / max_f64(nd.reveal_end_s - nd.draw_end_s, 0.01), 0.0, 1.0))
+                        media_ffi.raster_draw_color_reveal(surf, nd.raster_handle, rev_p, static_alpha)
+                    }
+                    let ink_fade = if nd.raster_handle >= 0 && rev_p > 0.0 {
+                        lerp(1.0, 0.34, smoothstep(0.35, 1.0, rev_p))
+                    } else {
+                        1.0
+                    }
+
+                    let si: u64 = 0
+                    while si < nd.tl.strokes.len() {
+                        let st = nd.tl.strokes[si]
+                        if t_s > st.start_s {
+                            let is_img_stroke = nd.raster_handle >= 0 && st.stroke_w < 3.6
+                            let img_vis = if is_img_stroke && detached { 0.0 } else { 1.0 }
+                            let col = if is_img_stroke {
+                                media_ffi.rgba(st.color.r, st.color.g, st.color.b, st.color.a * ink_fade * img_vis)
+                            } else {
+                                st.color
+                            }
+                            if t_s >= st.end_s {
+                                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, st.total_len)
+                            } else {
+                                let p = clamp_f64((t_s - st.start_s) / max_f64(st.end_s - st.start_s, 0.001), 0.0, 1.0)
+                                let ep = lerp(p, ease_in_out_cubic(p), 0.25)
+                                media_ffi.draw_doodle_polyline(surf, st.pts_xy.view_of(), st.stroke_w, col, ep * st.total_len)
+                            }
+                        }
+                        si = si + 1
+                    }
+                    // Render dynamic Living Doodle Actors in world space!
+                    if nd.dynamic && nd.actors.len() > 0 {
+                        let ai: u64 = 0
+                        while ai < nd.actors.len() {
+                            let act = nd.actors[ai]
+                            let wake_t = if act.trigger_s > 0.0 {
+                                act.trigger_s
+                            } else if act.start_after_reveal && nd.reveal_end_s > nd.draw_end_s {
+                                nd.reveal_end_s - 0.6
+                            } else {
+                                nd.start_s + nd.pan_dur_s
+                            }
+                            let is_csim = act.kind == "circuit_sim"
+                            let still_on = is_csim || act.end_s <= 0.0 || t_s <= act.end_s
+                            if t_s >= wake_t && still_on {
+                                let fade_win = if act.kind == "sprite_puppet" { 0.05 } else { 0.45 }
+                                let fade_in = clamp_f64((t_s - wake_t) / fade_win, 0.0, 1.0)
+                                let fade_out = if !is_csim && act.end_s > 0.0 { clamp_f64((act.end_s - t_s) / 0.35, 0.0, 1.0) } else { 1.0 }
+                                let afade = fade_in * fade_out
+                                let prh = if ai < nd.puppet_handles.len() { nd.puppet_handles[ai] } else { -1 }
+                                let frhs: Vec<i32> = if ai < nd.frame_handles.len() { nd.frame_handles[ai].clone() } else { Vec.new() }
+                                let srms = if act.kind == "rig_character" { media_ffi.audio_wav_rms_at(spec.audio_wav, t_s) } else { 0.0 }
+                                draw_doodle_actor(surf, act, nd.wx, nd.wy, t_s - wake_t, afade, nd.raster_handle, prh, srms, frhs)
+                            }
+                            ai = ai + 1
+                        }
+                    }
+                    if use_parallax {
+                        media_ffi.camera_end(surf)
+                        media_ffi.camera_begin(surf, cam_x, cam_y, cam_zoom)
+                    }
+                }
+            }
+            j = j + 1
+        }
+
+        media_ffi.camera_end(surf)
+
+        // 4. Screen-space studio hand projected from active node's world nib position!
+        if spr_pen >= 0 {
+            if t_s <= cur.tl.total_dur_s {
+                let kin = sample_doodle_kinematics(cur.tl, t_s)
+                if kin.hand_visible {
+                    let sx = 960.0 + (kin.nib_x - cam_x) * cam_zoom
+                    let sy = 540.0 + (kin.nib_y - cam_y) * cam_zoom
+                    let hand_sc = clamp_f64(0.76 * sqrt_f64(clamp_f64(cam_zoom, 0.25, 1.25)), 0.45, 0.85)
+                    media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, sx, sy, 156.0, 194.0, kin.angle_rad, kin.lift_progress, hand_sc, false)
+                }
+            } else if cur.raster_handle >= 0 && cur.reveal_end_s > cur.draw_end_s && t_s < cur.reveal_end_s {
+                let rp = clamp_f64((t_s - cur.draw_end_s) / max_f64(cur.reveal_end_s - cur.draw_end_s, 0.01), 0.0, 1.0)
+                let wx_h = lerp(cur.stage_x + 90.0, cur.stage_x + cur.stage_w - 80.0, ease_in_out_cubic(rp))
+                let wy_h = lerp(cur.stage_y + 90.0, cur.stage_y + cur.stage_h - 90.0, ease_in_out_cubic(rp)) + sin_f64(rp * 18.0) * 85.0
+                let sx = 960.0 + (wx_h - cam_x) * cam_zoom
+                let sy = 540.0 + (wy_h - cam_y) * cam_zoom
+                let lift = smoothstep(0.88, 1.0, rp)
+                media_ffi.draw_doodle_hand_png_ex(surf, spr_pen, sx, sy, 156.0, 194.0, -0.18, lift, 0.78, false)
+            }
+        }
+
+        // Subtle outer studio frame border
+        media_ffi.stroke_rect(surf, 16.0, 16.0, 1920.0 - 32.0, 1080.0 - 32.0, 12.0, 6.0, media_ffi.rgb_u8(180, 188, 200, 0.48))
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    // 5. Synthesize 48 kHz velocity-coupled marker foley + color whooshes + mix with voiceover WAV
+    let abuf = create_audio_buffer(dur_s)
+    let full_tl = DoodleTimeline { strokes: all_foley_strokes, total_dur_s: dur_s }
+    mix_doodle_foley(mut abuf, full_tl, 0.12, false)
+    let wi: u64 = 0
+    while wi < compiled.len() {
+        let nd = compiled[wi]
+        if nd.raster_handle >= 0 && nd.reveal_end_s > nd.draw_end_s {
+            mix_whoosh(mut abuf, nd.draw_end_s + 0.05, 1.40, 0.12)
+        }
+        wi = wi + 1
+    }
+    let foley_rms = master_normalize_lufs(mut abuf, 0.055)
+    let rms = foley_rms
+    if !spec.audio_wav.is_empty() {
+        let ah = media_ffi.audio_load(spec.audio_wav, 0.0, dur_s + 2.0)
+        if ah >= 0 {
+            let _ = media_ffi.audio_write_mixed_to_encoder(enc, ah, abuf.samples.view_of(), 0.92, 0.24)
+            rms = media_ffi.audio_get_rms(ah)
+            media_ffi.audio_close(ah)
+        } else {
+            media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+        }
+    } else {
+        media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+    }
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let ci: u64 = 0
+    while ci < compiled.len() {
+        if compiled[ci].raster_handle >= 0 {
+            media_ffi.raster_close(compiled[ci].raster_handle)
+        }
+        ci = ci + 1
+    }
+    let elapsed = media_ffi.wall_time_ms() - t0
+    RenderStats {
+        output_path: out_path.clone(), width: 1920, height: 1080, fps,
+        total_frames, duration_s: dur_s, render_ms: elapsed, audio_rms: rms,
+    }
+}

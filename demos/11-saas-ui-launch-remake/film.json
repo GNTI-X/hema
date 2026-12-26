@@ -1,0 +1,33 @@
+{
+  "title": "Ref 14 1:1 Replication - notdwd-c2037d (Hema SaaS UI Launch)",
+  "brand": "Hema",
+  "version": "v1.1.0",
+  "style": "swiss_grid",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.0,
+  "fade_out_s": 0.10,
+  "show_hud": false,
+  "cta": "hema.studio",
+  "segments": [
+    {
+      "module": "saas_ui_launch_remake",
+      "style": "swiss_grid",
+      "duration_s": 12.0,
+      "transition": "cut",
+      "kicker": "AI Engine",
+      "headline": "Hema Studio",
+      "subheadline": "Remake any launch video",
+      "badge": "60fps",
+      "items": [],
+      "metric_num": 60,
+      "metric_label": "fps",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#2563EB",
+      "elements": []
+    }
+  ]
+}

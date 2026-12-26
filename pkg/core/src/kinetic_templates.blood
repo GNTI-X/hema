@@ -1,0 +1,756 @@
+namespace core
+
+// =========================================================================
+// 1. AGENCY 16:9 KINETIC SHOWREEL TEMPLATE (1920x1080 @ 60fps, 128 BPM)
+//    Reusable, JSON-configurable, zero AI slop:
+//    Beat 1: Squash-and-stretch parabolic arc + callouts (Carbon)
+//    Beat 2: [FRAME] live bounding box -> RGB chromatic-split CODE slam (Carbon -> Cobalt)
+//    Beat 3: 3D perspective rotating wireframe torus + XYZ gizmo (Cobalt)
+//    Beat 4: Halftone dot-matrix wave + alternating MOTION ticker wall (Warm Ivory + Vermilion)
+//    Beat 5: Slot-machine odometer metric -> 3 concentric rotating ring-text (Acid Lime -> Carbon)
+//    Beat 6: Clean agency studio signature outro (Vermilion flash -> Warm Ivory)
+// =========================================================================
+
+@derive(std.Json)
+pub struct ShowreelScene {
+    pub brand: str
+    pub subtitle: str
+    pub frame_word: str
+    pub code_word: str
+    pub ticker_word: str
+    pub ring_phrase: str
+    pub metric_target: i32
+    pub metric_unit: str
+    pub bpm: f64
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+}
+
+pub fn default_showreel_scene() -> ShowreelScene {
+    ShowreelScene {
+        brand: "HEMA",
+        subtitle: "NATIVE BLOOD ENGINE  ·  EVERY FRAME IN CODE",
+        frame_word: "FRAME",
+        code_word: "CODE",
+        ticker_word: "MOTION",
+        ring_phrase: "HEMA * MOTION DESIGN * ZERO CHROMIUM * 60 FPS * ",
+        metric_target: 5820,
+        metric_unit: "FRAMES / MIN  ·  NATIVE H.264",
+        bpm: 128.0,
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 12.0,
+    }
+}
+
+priv fn pad2(n: i32) -> str {
+    if n < 10 { "0${n}" } else { "${n}" }
+}
+
+priv fn pad4(n: i32) -> str {
+    if n < 10 {
+        "000${n}"
+    } else if n < 100 {
+        "00${n}"
+    } else if n < 1000 {
+        "0${n}"
+    } else {
+        "${n}"
+    }
+}
+
+priv fn format_comma_int(n: i32) -> str {
+    if n >= 1000 {
+        let hi = n / 1000
+        let lo = n % 1000
+        if lo < 10 {
+            "${hi},00${lo}"
+        } else if lo < 100 {
+            "${hi},0${lo}"
+        } else {
+            "${hi},${lo}"
+        }
+    } else {
+        "${n}"
+    }
+}
+
+// Persistent Swiss Technical HUD Overlay (corner viewfinders, live TC, frame counter, section dots)
+priv fn draw_swiss_hud(surf: i32, w: f64, h: f64, t_s: f64, fps: i32, section: i32, total_sec: i32, is_light_bg: bool, brand: str) needs { media_ffi.NativeMedia } {
+    let fg = if is_light_bg { media_ffi.rgb_u8(15, 17, 22, 0.78) } else { media_ffi.rgb_u8(244, 241, 234, 0.78) }
+    let dim = if is_light_bg { media_ffi.rgb_u8(15, 17, 22, 0.28) } else { media_ffi.rgb_u8(244, 241, 234, 0.28) }
+    let verm = media_ffi.rgb_u8(255, 79, 43, 1.0)
+
+    let m = 44.0
+    let cl = 26.0
+    // Four corner viewfinder brackets
+    media_ffi.draw_line(surf, m, m, m + cl, m, 2.0, fg)
+    media_ffi.draw_line(surf, m, m, m, m + cl, 2.0, fg)
+    media_ffi.draw_line(surf, w - m, m, w - m - cl, m, 2.0, fg)
+    media_ffi.draw_line(surf, w - m, m, w - m, m + cl, 2.0, fg)
+    media_ffi.draw_line(surf, m, h - m, m + cl, h - m, 2.0, fg)
+    media_ffi.draw_line(surf, m, h - m, m, h - m - cl, 2.0, fg)
+    media_ffi.draw_line(surf, w - m, h - m, w - m - cl, h - m, 2.0, fg)
+    media_ffi.draw_line(surf, w - m, h - m, w - m, h - m - cl, 2.0, fg)
+
+    // Live Timecode + Frame Counter
+    let total_f = (t_s * fps.to_f64()).to_i32()
+    let secs = total_f / fps
+    let fr = total_f % fps
+    let tc = "TC 00:00:${pad2(secs)}:${pad2(fr)}   ·   F${pad4(total_f)}"
+    media_ffi.draw_text(surf, tc, "@mono 15", m + 40.0, m - 2.0, 520.0, 0, fg, 1.2, 0.0)
+
+    // Top-right Brand + Section index
+    let sec_lbl = "${brand}  //  ${pad2(section)} / ${pad2(total_sec)}"
+    media_ffi.draw_text(surf, sec_lbl, "@mono 15", w - m - 360.0, m - 2.0, 320.0, 2, fg, 1.5, 0.0)
+
+    // Bottom-left BPM + FPS telemetry
+    media_ffi.fill_circle(surf, m + 46.0, h - m - 10.0, 5.5, verm)
+    media_ffi.draw_text(surf, "REC  ·  128 BPM  ·  60 FPS", "@mono 14", m + 64.0, h - m - 20.0, 400.0, 0, fg, 1.4, 0.0)
+
+    // Bottom-center chapter progress dots
+    let d: i32 = 1
+    let dot_span = (total_sec - 1).to_f64() * 26.0
+    let start_x = w * 0.5 - dot_span * 0.5
+    while d <= total_sec {
+        let dx = start_x + (d - 1).to_f64() * 26.0
+        if d == section {
+            media_ffi.fill_rect(surf, dx - 10.0, h - m - 14.0, 20.0, 8.0, 4.0, verm)
+        } else {
+            media_ffi.fill_circle(surf, dx, h - m - 10.0, 4.0, dim)
+        }
+        d = d + 1
+    }
+}
+
+pub fn draw_showreel_frame(surf: i32, sc: ShowreelScene, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+
+    let carbon = media_ffi.rgb_u8(12, 13, 16, 1.0)
+    let cobalt = media_ffi.rgb_u8(29, 59, 245, 1.0)
+    let ivory = media_ffi.rgb_u8(244, 241, 234, 1.0)
+    let vermilion = media_ffi.rgb_u8(255, 79, 43, 1.0)
+    let lime = media_ffi.rgb_u8(200, 249, 0, 1.0)
+    let white = media_ffi.rgb_u8(250, 250, 252, 1.0)
+
+    // 6 tight beat-synced sections (each 1.875s = 4 beats @ 128 BPM, outro 2.625s)
+    if t_s < 1.875 {
+        // ============================================================
+        // BEAT 1: SQUASH-AND-STRETCH PARABOLIC ARC (Carbon + Vermilion)
+        // ============================================================
+        media_ffi.clear(surf, carbon)
+        media_ffi.draw_grid(surf, 96.0, 1.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.045))
+
+        let p = clamp_f64(t_s / 1.875, 0.0, 1.0)
+        // Floor line
+        let floor_y = h * 0.72
+        media_ffi.draw_line(surf, 180.0, floor_y, w - 180.0, floor_y, 2.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.25))
+
+        // Parabolic dotted trajectory arc (2 bounces across canvas)
+        let di: i32 = 0
+        while di <= 64 {
+            let dp = di.to_f64() / 64.0
+            let dx = lerp(260.0, w - 260.0, dp)
+            let bounce_phase = if dp < 0.5 { dp * 2.0 } else { (dp - 0.5) * 2.0 }
+            let amp = if dp < 0.5 { 380.0 } else { 250.0 }
+            let dy = floor_y - 52.0 - amp * 4.0 * bounce_phase * (1.0 - bounce_phase)
+            let dot_a = if dp <= p { 0.55 } else { 0.14 }
+            media_ffi.fill_circle(surf, dx, dy, 3.5, media_ffi.rgba(255.0/255.0, 79.0/255.0, 43.0/255.0, dot_a))
+            di = di + 1
+        }
+
+        // Ball kinematics + authentic squash & stretch at impact
+        let bx = lerp(260.0, w - 260.0, p)
+        let bp = if p < 0.5 { p * 2.0 } else { (p - 0.5) * 2.0 }
+        let amp = if p < 0.5 { 380.0 } else { 250.0 }
+        let height_norm = 4.0 * bp * (1.0 - bp)
+        let by = floor_y - 52.0 - amp * height_norm
+        let near_floor = clamp_f64(1.0 - height_norm * 5.0, 0.0, 1.0)
+        let sx = 1.0 + 0.34 * near_floor - 0.14 * (1.0 - near_floor)
+        let sy = 1.0 / sx
+
+        // Ground contact shadow
+        let sh_w = lerp(38.0, 96.0, near_floor)
+        media_ffi.fill_rect(surf, bx - sh_w, floor_y - 4.0, sh_w * 2.0, 8.0, 4.0, media_ffi.rgba(0.0, 0.0, 0.0, 0.45 * (0.4 + 0.6 * near_floor)))
+
+        // Vermilion hero ball
+        media_ffi.save(surf)
+        media_ffi.translate(surf, bx, by)
+        media_ffi.scale(surf, sx, sy)
+        media_ffi.fill_circle(surf, 0.0, 0.0, 52.0, vermilion)
+        media_ffi.fill_circle(surf, -14.0, -16.0, 12.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.35))
+        media_ffi.restore(surf)
+
+        // Technical physics callouts
+        media_ffi.draw_text(surf, "SQUASH & STRETCH", "@syne 46", 180.0, 148.0, 900.0, 0, ivory, -1.0, 0.0)
+        media_ffi.draw_text(surf, "ANTICIPATION  ·  SPRING PHYSICS  ·  60 FPS", "@mono 17", 184.0, 214.0, 900.0, 0, vermilion, 2.2, 0.0)
+        media_ffi.draw_text(surf, "y(t) = 4h · p(1 - p)", "@mono-reg 16", w - 460.0, 168.0, 300.0, 2, media_ffi.rgba(1.0, 1.0, 1.0, 0.50), 1.0, 0.0)
+
+        draw_swiss_hud(surf, w, h, t_s, sc.fps, 1, 6, false, sc.brand)
+    } else if t_s < 3.75 {
+        // ============================================================
+        // BEAT 2: [FRAME] BOUNDING BOX -> RGB CHROMATIC-SPLIT CODE SLAM
+        // ============================================================
+        let lt = t_s - 1.875
+        if lt < 0.9375 {
+            // Sub-beat 2A: [FRAME] live dashed bounding box + corner handles + Cobalt pill
+            media_ffi.clear(surf, carbon)
+            media_ffi.draw_grid(surf, 64.0, 1.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.035))
+
+            let sp = spring_eval(lt, 260.0, 17.0)
+            let bw = lerp(720.0, 1372.0, clamp_f64(sp, 0.0, 1.06))
+            let bh = lerp(220.0, 337.0, clamp_f64(sp, 0.0, 1.06))
+            let bx = (w - bw) * 0.5
+            let by = (h - bh) * 0.5 - 10.0
+
+            // Dashed bounding box
+            media_ffi.draw_dashed_rect(surf, bx, by, bw, bh, 0.0, 2.5, 12.0, 8.0, cobalt)
+            // 8 white selection handles
+            let hs = 12.0
+            media_ffi.fill_rect(surf, bx - 6.0, by - 6.0, hs, hs, 0.0, white)
+            media_ffi.fill_rect(surf, bx + bw - 6.0, by - 6.0, hs, hs, 0.0, white)
+            media_ffi.fill_rect(surf, bx - 6.0, by + bh - 6.0, hs, hs, 0.0, white)
+            media_ffi.fill_rect(surf, bx + bw - 6.0, by + bh - 6.0, hs, hs, 0.0, white)
+            media_ffi.fill_rect(surf, bx + bw * 0.5 - 6.0, by - 6.0, hs, hs, 0.0, white)
+            media_ffi.fill_rect(surf, bx + bw * 0.5 - 6.0, by + bh - 6.0, hs, hs, 0.0, white)
+
+            // Cobalt dimension badge pill
+            let dim_w = bw.to_i32()
+            let dim_h = bh.to_i32()
+            media_ffi.fill_rect(surf, w * 0.5 - 115.0, by + bh + 22.0, 230.0, 42.0, 8.0, cobalt)
+            media_ffi.draw_text_centered(surf, "${dim_w} x ${dim_h}", "@mono 20", w * 0.5, by + bh + 43.0, 220.0, white, 1.2, 0.0)
+
+            // Giant bold headline inside bounding box
+            media_ffi.draw_text_centered(surf, sc.frame_word, "@display 205", w * 0.5, by + bh * 0.5, bw - 40.0, ivory, -4.0, 0.0)
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 2, 6, false, sc.brand)
+        } else {
+            // Sub-beat 2B: Hard Snap to RGB Chromatic-Split CODE Slam + Screen Shake!
+            let ct = lt - 0.9375
+            media_ffi.clear(surf, media_ffi.rgb_u8(8, 10, 16, 1.0))
+
+            // Ghost Blood code backdrop
+            media_ffi.draw_text(surf, "fn draw_frame(surf: i32, t_s: f64) needs { NativeMedia } {", "@mono-reg 21", 140.0, 200.0, 1600.0, 0, media_ffi.rgba(1.0, 1.0, 1.0, 0.12), 1.0, 0.0)
+            media_ffi.draw_text(surf, "    let spring = core.spring_eval(t_s, 260.0, 16.0)", "@mono-reg 21", 140.0, 246.0, 1600.0, 0, media_ffi.rgba(1.0, 1.0, 1.0, 0.10), 1.0, 0.0)
+            media_ffi.draw_text(surf, "    media_ffi.write_video_frame(enc, surf)? // zero-copy H.264", "@mono-reg 21", 140.0, 825.0, 1600.0, 0, media_ffi.rgba(1.0, 1.0, 1.0, 0.12), 1.0, 0.0)
+
+            let shake_x = screen_shake_x(ct, 0.0, 16.0, 11.0)
+            let shake_y = screen_shake_y(ct, 0.0, 12.0, 11.0)
+            let split = 26.0 * exp_f64(-6.5 * ct) + 3.0
+
+            // RGB Chromatic aberration split layers (Red left, Cyan right, White core)
+            media_ffi.draw_text_centered(surf, sc.code_word, "@display 240", w * 0.5 + shake_x - split, h * 0.5 - 24.0 + shake_y, w, media_ffi.rgba(1.0, 0.18, 0.24, 0.85), -6.0, 0.0)
+            media_ffi.draw_text_centered(surf, sc.code_word, "@display 240", w * 0.5 + shake_x + split, h * 0.5 - 24.0 + shake_y, w, media_ffi.rgba(0.12, 0.88, 1.0, 0.85), -6.0, 0.0)
+            media_ffi.draw_text_centered(surf, sc.code_word, "@display 240", w * 0.5 + shake_x, h * 0.5 - 24.0 + shake_y, w, white, -6.0, 0.0)
+
+            media_ffi.fill_rect(surf, w * 0.5 - 245.0, h * 0.5 + 150.0, 490.0, 48.0, 24.0, vermilion)
+            media_ffi.draw_text_centered(surf, "ZERO CHROMIUM  ·  100% NATIVE", "@mono 18", w * 0.5, h * 0.5 + 174.0, 470.0, white, 2.0, 0.0)
+
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 2, 6, false, sc.brand)
+        }
+    } else if t_s < 5.625 {
+        // ============================================================
+        // BEAT 3: ROTATING 3D PERSPECTIVE WIREFRAME TORUS (Electric Cobalt)
+        // ============================================================
+        let lt = t_s - 3.75
+        media_ffi.clear(surf, cobalt)
+        media_ffi.draw_grid(surf, 80.0, 1.0, media_ffi.rgba(1.0, 1.0, 1.0, 0.08))
+
+        let rot_y = lt * 1.45 + 0.4
+        let rot_x = 0.65 + sin_f64(lt * 1.1) * 0.28
+        let cy_r = cos_f64(rot_y)
+        let sy_r = sin_f64(rot_y)
+        let cx_r = cos_f64(rot_x)
+        let sx_r = sin_f64(rot_x)
+
+        let major_r = 2.05
+        let minor_r = 0.78
+        let nu: i32 = 24
+        let nv: i32 = 14
+        let cx_scr = w * 0.58
+        let cy_scr = h * 0.5
+        let fov = 840.0
+
+        // Draw toroidal wireframe rings in pure Blood 3D projection
+        let iu: i32 = 0
+        while iu < nu {
+            let u0 = iu.to_f64() / nu.to_f64() * TAU
+            let u1 = (iu + 1).to_f64() / nu.to_f64() * TAU
+            let iv: i32 = 0
+            while iv < nv {
+                let v0 = iv.to_f64() / nv.to_f64() * TAU
+                let v1 = (iv + 1).to_f64() / nv.to_f64() * TAU
+
+                // Point (u0, v0)
+                let x0 = (major_r + minor_r * cos_f64(v0)) * cos_f64(u0)
+                let y0 = (major_r + minor_r * cos_f64(v0)) * sin_f64(u0)
+                let z0 = minor_r * sin_f64(v0)
+                let rx0 = x0 * cy_r + z0 * sy_r
+                let rz0 = -x0 * sy_r + z0 * cy_r
+                let ry0 = y0 * cx_r - rz0 * sx_r
+                let tz0 = y0 * sx_r + rz0 * cx_r + 5.6
+                let px0 = cx_scr + (rx0 / tz0) * fov
+                let py0 = cy_scr + (ry0 / tz0) * fov
+
+                // Point (u1, v0)
+                let x1 = (major_r + minor_r * cos_f64(v0)) * cos_f64(u1)
+                let y1 = (major_r + minor_r * cos_f64(v0)) * sin_f64(u1)
+                let z1 = minor_r * sin_f64(v0)
+                let rx1 = x1 * cy_r + z1 * sy_r
+                let rz1 = -x1 * sy_r + z1 * cy_r
+                let ry1 = y1 * cx_r - rz1 * sx_r
+                let tz1 = y1 * sx_r + rz1 * cx_r + 5.6
+                let px1 = cx_scr + (rx1 / tz1) * fov
+                let py1 = cy_scr + (ry1 / tz1) * fov
+
+                // Point (u0, v1)
+                let x2 = (major_r + minor_r * cos_f64(v1)) * cos_f64(u0)
+                let y2 = (major_r + minor_r * cos_f64(v1)) * sin_f64(u0)
+                let z2 = minor_r * sin_f64(v1)
+                let rx2 = x2 * cy_r + z2 * sy_r
+                let rz2 = -x2 * sy_r + z2 * cy_r
+                let ry2 = y2 * cx_r - rz2 * sx_r
+                let tz2 = y2 * sx_r + rz2 * cx_r + 5.6
+                let px2 = cx_scr + (rx2 / tz2) * fov
+                let py2 = cy_scr + (ry2 / tz2) * fov
+
+                let depth_a = clamp_f64((8.2 - tz0) / 4.8, 0.16, 0.92)
+                let col = if iu % 6 == 0 {
+                    media_ffi.rgba(200.0/255.0, 249.0/255.0, 0.0, depth_a)
+                } else {
+                    media_ffi.rgba(1.0, 1.0, 1.0, depth_a)
+                }
+                media_ffi.draw_line(surf, px0, py0, px1, py1, 1.8, col)
+                media_ffi.draw_line(surf, px0, py0, px2, py2, 1.5, col)
+
+                iv = iv + 1
+            }
+            iu = iu + 1
+        }
+
+        // Left telemetry readout
+        media_ffi.draw_text(surf, "3D PROJECTION", "@syne 44", 110.0, 148.0, 740.0, 0, white, -1.0, 0.0)
+        media_ffi.draw_text(surf, "mesh: torus  ·  verts: 336  ·  pure Blood", "@mono 16", 114.0, 228.0, 620.0, 0, lime, 1.2, 0.0)
+
+        // Bottom-right XYZ axis gizmo
+        let gx = w - 180.0
+        let gy = h - 180.0
+        media_ffi.draw_line(surf, gx, gy, gx + 54.0 * cy_r, gy - 12.0 * sx_r, 3.0, vermilion)
+        media_ffi.draw_line(surf, gx, gy, gx, gy - 54.0 * cx_r, 3.0, lime)
+        media_ffi.draw_line(surf, gx, gy, gx - 42.0 * sy_r, gy + 28.0, 3.0, white)
+        media_ffi.draw_text_centered(surf, "XYZ", "@mono 14", gx, gy + 44.0, 80.0, white, 2.0, 0.0)
+
+        draw_swiss_hud(surf, w, h, t_s, sc.fps, 3, 6, false, sc.brand)
+    } else if t_s < 7.5 {
+        // ============================================================
+        // BEAT 4: HALFTONE WAVE + ALTERNATING KINETIC MOTION TICKER WALL
+        // ============================================================
+        let lt = t_s - 5.625
+        media_ffi.clear(surf, ivory)
+
+        // Dynamic halftone dot-matrix wave background
+        let gy_i: i32 = 0
+        while gy_i < 16 {
+            let gx_i: i32 = 0
+            while gx_i < 28 {
+                let dx = 40.0 + gx_i.to_f64() * 68.0
+                let dy = 40.0 + gy_i.to_f64() * 68.0
+                let wave = 0.5 + 0.5 * sin_f64(gx_i.to_f64() * 0.35 - lt * 5.2 + cos_f64(gy_i.to_f64() * 0.4))
+                let rad = 2.0 + wave * 7.5
+                media_ffi.fill_circle(surf, dx, dy, rad, media_ffi.rgba(29.0/255.0, 59.0/255.0, 245.0/255.0, 0.14))
+                gx_i = gx_i + 1
+            }
+            gy_i = gy_i + 1
+        }
+
+        // 5-row alternating-direction kinetic typography wall clipped cleanly inside HUD safe frame
+        media_ffi.save(surf)
+        media_ffi.clip_rect(surf, 0.0, 108.0, w, h - 216.0, 0.0)
+        let phrase = "${sc.ticker_word}  ·  ${sc.ticker_word}  ·  ${sc.ticker_word}  ·  ${sc.ticker_word}  ·  ${sc.ticker_word}"
+        let row: i32 = 0
+        while row < 5 {
+            let ry = 148.0 + row.to_f64() * 158.0
+            let dir = if row % 2 == 0 { -1.0 } else { 1.0 }
+            let drift = dir * (lt * 320.0)
+            let base_x = -460.0 + drift
+            if row == 2 {
+                media_ffi.fill_rect(surf, 0.0, ry - 10.0, w, 146.0, 0.0, vermilion)
+                media_ffi.draw_text(surf, phrase, "@display 104", base_x, ry + 2.0, 4200.0, 0, ivory, -2.0, 0.0)
+            } else {
+                media_ffi.draw_text_outlined(surf, phrase, "@display 104", base_x, ry, 4200.0, 0, 2.8, carbon, -2.0)
+            }
+            row = row + 1
+        }
+        media_ffi.restore(surf)
+
+        draw_swiss_hud(surf, w, h, t_s, sc.fps, 4, 6, true, sc.brand)
+    } else if t_s < 9.375 {
+        // ============================================================
+        // BEAT 5: ACID LIME ODOMETER -> CONCENTRIC ROTATING RING TEXT
+        // ============================================================
+        let lt = t_s - 7.5
+        if lt < 0.9375 {
+            // Sub-beat 5A: Acid Lime slot-machine rolling odometer
+            media_ffi.clear(surf, lime)
+            media_ffi.draw_grid(surf, 80.0, 1.0, media_ffi.rgba(0.0, 0.0, 0.0, 0.07))
+
+            let p = ease_out_cubic(clamp_f64(lt / 0.72, 0.0, 1.0))
+            let val = (sc.metric_target.to_f64() * p).to_i32()
+            let num_str = format_comma_int(val)
+
+            media_ffi.draw_text_centered(surf, "THROUGHPUT BENCHMARK", "@mono 22", w * 0.5, 290.0, w, carbon, 4.0, 0.0)
+            media_ffi.draw_text_centered(surf, num_str, "@display 235", w * 0.5, 510.0, w, carbon, -6.0, 0.0)
+            media_ffi.fill_rect(surf, w * 0.5 - 300.0, 695.0, 600.0, 54.0, 27.0, carbon)
+            media_ffi.draw_text_centered(surf, sc.metric_unit, "@mono 19", w * 0.5, 722.0, 580.0, lime, 2.0, 0.0)
+
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 5, 6, true, sc.brand)
+        } else {
+            // Sub-beat 5B: Carbon + 3 Concentric Counter-Rotating Circular Typography Rings!
+            let rt = lt - 0.9375
+            media_ffi.clear(surf, carbon)
+            let cx = w * 0.5
+            let cy = h * 0.5
+
+            media_ffi.fill_radial_glow(surf, cx, cy, 40.0, 520.0, media_ffi.rgba(255.0/255.0, 79.0/255.0, 43.0/255.0, 0.22))
+            media_ffi.draw_ring_text(surf, sc.ring_phrase, "@grotesk 26", cx, cy, 342.0, rt * 1.1, ivory)
+            media_ffi.draw_ring_text(surf, sc.ring_phrase, "@grotesk 22", cx, cy, 256.0, -rt * 1.6 + 0.5, vermilion)
+            media_ffi.draw_ring_text(surf, sc.ring_phrase, "@mono 17", cx, cy, 178.0, rt * 2.2 + 1.1, lime)
+
+            media_ffi.fill_circle(surf, cx, cy, 108.0, cobalt)
+            media_ffi.draw_text_centered(surf, "60", "@display 86", cx, cy - 16.0, 180.0, white, -2.0, 0.0)
+            media_ffi.draw_text_centered(surf, "FPS", "@mono 19", cx, cy + 50.0, 180.0, lime, 4.0, 0.0)
+
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 5, 6, false, sc.brand)
+        }
+    } else {
+        // ============================================================
+        // BEAT 6: VERMILION FLASH -> WARM IVORY STUDIO SIGNATURE OUTRO
+        // ============================================================
+        let lt = t_s - 9.375
+        if lt < 0.14 {
+            media_ffi.clear(surf, vermilion)
+            media_ffi.draw_text_centered(surf, sc.brand, "@display 205", w * 0.5, h * 0.5, w, ivory, -4.0, 0.0)
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 6, 6, false, sc.brand)
+        } else {
+            let ot = lt - 0.14
+            let p = ease_out_cubic(clamp_f64(ot / 0.45, 0.0, 1.0))
+            media_ffi.clear(surf, ivory)
+            media_ffi.draw_dot_grid(surf, 48.0, 1.5, media_ffi.rgba(12.0/255.0, 13.0/255.0, 16.0/255.0, 0.08))
+
+            let y_off = lerp(42.0, 0.0, p)
+            media_ffi.draw_text_centered(surf, "${sc.brand}.", "@display 188", w * 0.5, h * 0.5 - 52.0 + y_off, w, carbon, -4.0, 0.0)
+            // Vermilion accent dot right under the brand mark
+            media_ffi.fill_rect(surf, w * 0.5 - 120.0 * p, h * 0.5 + 74.0, 240.0 * p, 6.0, 3.0, vermilion)
+            media_ffi.draw_text_centered(surf, sc.subtitle, "@mono 21", w * 0.5, h * 0.5 + 128.0, w - 160.0, media_ffi.rgba(12.0/255.0, 13.0/255.0, 16.0/255.0, p * 0.80), 3.0, 0.0)
+
+            draw_swiss_hud(surf, w, h, t_s, sc.fps, 6, 6, true, sc.brand)
+        }
+    }
+}
+
+pub fn render_showreel_mp4(sc: ShowreelScene, out_path: str) -> (RenderStats, SlopAuditReport) needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let audit = audit_scene_anti_slop("showreel_16x9_128bpm", 6, 6, true, false, sc.subtitle, 0.0)
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 7500, true)?
+
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_showreel_frame(surf, sc, t_s)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(sc.duration_s)
+    mix_kinetic_groove_128bpm(mut abuf, sc.bpm, 0.75)
+    mix_whoosh(mut abuf, 1.80, 0.25, 0.28)
+    mix_sub_hit(mut abuf, 2.8125, 130.0, 0.65, 0.55)
+    mix_whoosh(mut abuf, 3.68, 0.25, 0.26)
+    mix_whoosh(mut abuf, 5.55, 0.25, 0.26)
+    mix_ui_click(mut abuf, 7.50, 0.40)
+    mix_sub_hit(mut abuf, 9.375, 140.0, 0.85, 0.62)
+    let rms = master_normalize_lufs(mut abuf, 0.16)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    let st = RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+    (st, audit)
+}
+
+// =========================================================================
+// 2. 9:16 VERTICAL EDITORIAL KINETIC SHORT (1080x1920 @ 60fps, 11.0s)
+//    Pure white/ivory architectural dot-grid + window shadow overlay +
+//    mixed Grotesque Sans & Bold Italic Serif + sweeping Bezier ribbon +
+//    animated dashed selection box with cursor click + ✦ sparkle bullets +
+//    3D tactile [ FOLLOW ↖ ] button press finale!
+// =========================================================================
+
+@derive(std.Json)
+pub struct EditorialShortScene {
+    pub issue_code: str
+    pub brand: str
+    pub hook_line_1: str
+    pub hook_serif: str
+    pub beat2_sub: str
+    pub beat2_impact: str
+    pub selection_quote: str
+    pub bullet_1: str
+    pub bullet_2: str
+    pub bullet_3: str
+    pub cta_button: str
+    pub cta_handle: str
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+}
+
+pub fn default_editorial_short() -> EditorialShortScene {
+    EditorialShortScene {
+        issue_code: "00001",
+        brand: "HEMA STUDIO",
+        hook_line_1: "imagine rendering",
+        hook_serif: "60fps video",
+        beat2_sub: "without a browser. most tools call it",
+        beat2_impact: "IMPOSSIBLE",
+        selection_quote: "zero chromium. 100% native.",
+        bullet_1: "18x faster MP4 renders",
+        bullet_2: "under 100MB RAM usage",
+        bullet_3: "native Blood + Cairo + OpenH264",
+        cta_button: "FOLLOW",
+        cta_handle: "hema.build",
+        width: 1080,
+        height: 1920,
+        fps: 60,
+        duration_s: 11.0,
+    }
+}
+
+pub fn draw_editorial_short_frame(surf: i32, sc: EditorialShortScene, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+
+    let paper = media_ffi.rgb_u8(251, 251, 249, 1.0)
+    let ink = media_ffi.rgb_u8(16, 18, 24, 1.0)
+    let muted = media_ffi.rgb_u8(100, 108, 124, 1.0)
+    let violet = media_ffi.rgb_u8(79, 70, 229, 1.0)
+    let cobalt = media_ffi.rgb_u8(37, 99, 235, 1.0)
+    let vermilion = media_ffi.rgb_u8(255, 79, 43, 1.0)
+
+    // 1. Crisp architectural dot-grid paper + soft drifting diagonal window shadow
+    media_ffi.clear(surf, paper)
+    media_ffi.draw_dot_grid(surf, 36.0, 1.6, media_ffi.rgba(16.0/255.0, 18.0/255.0, 24.0/255.0, 0.14))
+    media_ffi.draw_window_shadow(surf, t_s)
+
+    // 2. Editorial Magazine Header (00001 | HEMA STUDIO | barcode bars)
+    media_ffi.draw_text(surf, sc.issue_code, "@mono 20", 64.0, 74.0, 220.0, 0, muted, 3.0, 0.0)
+    media_ffi.draw_text_centered(surf, sc.brand, "@grotesk 20", w * 0.5, 88.0, w - 360.0, ink, 4.0, 0.0)
+    // Minimalist editorial barcode top-right
+    let bi: i32 = 0
+    while bi < 11 {
+        let bw = if bi % 3 == 0 { 5.0 } else { 2.5 }
+        media_ffi.fill_rect(surf, w - 140.0 + bi.to_f64() * 7.2, 74.0, bw, 28.0, 0.0, ink)
+        bi = bi + 1
+    }
+    media_ffi.draw_line(surf, 64.0, 124.0, w - 64.0, 124.0, 1.5, media_ffi.rgba(16.0/255.0, 18.0/255.0, 24.0/255.0, 0.18))
+
+    // 3. Continuous sweeping Bezier ribbon accent (animates across Beats 1-3)
+    let rib_p = ease_out_cubic(clamp_f64((t_s - 1.2) / 2.2, 0.0, 1.0))
+    if rib_p > 0.01 && t_s < 7.6 {
+        let rib_a = 1.0 - smoothstep(7.1, 7.6, t_s)
+        media_ffi.draw_curved_ribbon(
+            surf,
+            -60.0, 1460.0,
+            320.0, 1180.0,
+            760.0, 1620.0,
+            w + 80.0, 1260.0,
+            26.0, rib_p,
+            media_ffi.rgba(79.0/255.0, 70.0/255.0, 229.0/255.0, 0.18 * rib_a)
+        )
+    }
+
+    if t_s < 2.2 {
+        // ============================================================
+        // BEAT 1: MIXED GROTESQUE SANS + BOLD ITALIC SERIF HOOK
+        // ============================================================
+        let p1 = ease_out_cubic(clamp_f64(t_s / 0.55, 0.0, 1.0))
+        let p2 = spring_eval(max_f64(t_s - 0.35, 0.0), 210.0, 15.0)
+        let exit_a = 1.0 - smoothstep(1.9, 2.18, t_s)
+
+        media_ffi.draw_text_centered(surf, sc.hook_line_1, "@grotesk-reg 54", w * 0.5, 760.0 + lerp(36.0, 0.0, p1), w - 160.0, media_ffi.rgba(ink.r, ink.g, ink.b, p1 * exit_a), -1.0, 0.0)
+        media_ffi.draw_text_centered(surf, sc.hook_serif, "@serif 116", w * 0.5, 895.0 + lerp(50.0, 0.0, clamp_f64(p2, 0.0, 1.05)), w - 120.0, media_ffi.rgba(violet.r, violet.g, violet.b, clamp_f64(p2, 0.0, 1.0) * exit_a), -1.5, 0.0)
+
+        // Small editorial sparkle accent beside serif
+        let sp_r = 22.0 * clamp_f64(p2, 0.0, 1.0) * exit_a
+        media_ffi.draw_sparkle(surf, w - 135.0, 742.0, sp_r, vermilion)
+    } else if t_s < 4.8 {
+        // ============================================================
+        // BEAT 2: SWEEPING RIBBON + IMPACT WORD SLAM
+        // ============================================================
+        let lt = t_s - 2.2
+        let p1 = ease_out_cubic(clamp_f64(lt / 0.45, 0.0, 1.0))
+        let sp = spring_eval(max_f64(lt - 0.38, 0.0), 280.0, 16.0)
+        let exit_a = 1.0 - smoothstep(4.45, 4.78, t_s)
+
+        media_ffi.draw_text_centered(surf, sc.beat2_sub, "@ui-reg 40", w * 0.5, 720.0 + lerp(32.0, 0.0, p1), w - 200.0, media_ffi.rgba(muted.r, muted.g, muted.b, p1 * exit_a), -0.5, 0.0)
+
+        media_ffi.save(surf)
+        media_ffi.translate(surf, w * 0.5, 920.0)
+        let sc_v = lerp(0.72, 1.0, clamp_f64(sp, 0.0, 1.08))
+        media_ffi.scale(surf, sc_v, sc_v)
+        // Editorial highlighter bar behind impact word
+        let hl_w = 880.0 * clamp_f64(sp, 0.0, 1.0)
+        media_ffi.fill_rect(surf, -hl_w * 0.5, -76.0, hl_w, 152.0, 18.0, media_ffi.rgba(255.0/255.0, 79.0/255.0, 43.0/255.0, 0.14 * exit_a))
+        media_ffi.draw_text_centered(surf, sc.beat2_impact, "@display 110", 0.0, 0.0, 920.0, media_ffi.rgba(ink.r, ink.g, ink.b, exit_a), -3.0, 0.0)
+        media_ffi.restore(surf)
+    } else if t_s < 7.6 {
+        // ============================================================
+        // BEAT 3: DASHED SELECTION BOX + ANIMATED MOUSE CURSOR CLICK
+        // ============================================================
+        let lt = t_s - 4.8
+        let box_p = ease_out_cubic(clamp_f64(lt / 0.50, 0.0, 1.0))
+        let exit_a = 1.0 - smoothstep(7.25, 7.58, t_s)
+
+        let bx = 96.0
+        let by = 770.0
+        let bw = (w - 192.0) * box_p
+        let bh = 258.0
+
+        // Cursor glides from bottom-right onto the dashed box and clicks at lt=1.05s
+        let cur_p = ease_in_out_cubic(clamp_f64((lt - 0.25) / 0.78, 0.0, 1.0))
+        let cx = lerp(w - 120.0, bx + bw - 38.0, cur_p)
+        let cy = lerp(1340.0, by + bh - 26.0, cur_p)
+        let click_t = clamp_f64((lt - 1.05) / 0.45, 0.0, 1.0)
+        let clicked = lt >= 1.05
+
+        let box_fill = if clicked {
+            media_ffi.rgba(79.0/255.0, 70.0/255.0, 229.0/255.0, 0.11 * exit_a)
+        } else {
+            media_ffi.rgba(79.0/255.0, 70.0/255.0, 229.0/255.0, 0.03 * exit_a)
+        }
+        media_ffi.fill_rect(surf, bx, by, bw, bh, 18.0, box_fill)
+        media_ffi.draw_dashed_rect(surf, bx, by, bw, bh, 18.0, 3.5, 14.0, 10.0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a))
+
+        // Corner selection handles once box opens
+        if box_p > 0.7 {
+            media_ffi.fill_rect(surf, bx - 7.0, by - 7.0, 14.0, 14.0, 2.0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a))
+            media_ffi.fill_rect(surf, bx + bw - 7.0, by - 7.0, 14.0, 14.0, 2.0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a))
+            media_ffi.fill_rect(surf, bx - 7.0, by + bh - 7.0, 14.0, 14.0, 2.0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a))
+            media_ffi.fill_rect(surf, bx + bw - 7.0, by + bh - 7.0, 14.0, 14.0, 2.0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a))
+        }
+
+        media_ffi.draw_text_centered(surf, "THE REALITY", "@mono 22", w * 0.5, 722.0, w - 160.0, media_ffi.rgba(muted.r, muted.g, muted.b, box_p * exit_a), 4.0, 0.0)
+        media_ffi.draw_text_centered(surf, sc.selection_quote, "@serif 56", w * 0.5, by + bh * 0.5, w - 256.0, media_ffi.rgba(ink.r, ink.g, ink.b, box_p * exit_a), -0.5, 0.0)
+
+        // Mouse cursor + click ripple
+        media_ffi.draw_cursor(surf, cx, cy, 1.55, click_t, media_ffi.rgba(ink.r, ink.g, ink.b, exit_a))
+    } else if t_s < 9.4 {
+        // ============================================================
+        // BEAT 4: EDITORIAL ✦ SPARKLE BULLET LIST
+        // ============================================================
+        let lt = t_s - 7.6
+        let exit_a = 1.0 - smoothstep(9.1, 9.38, t_s)
+
+        media_ffi.draw_text(surf, "BUILT DIFFERENT", "@mono 24", 110.0, 560.0, w - 220.0, 0, media_ffi.rgba(violet.r, violet.g, violet.b, exit_a), 4.0, 0.0)
+
+        let bullets = [sc.bullet_1.clone(), sc.bullet_2.clone(), sc.bullet_3.clone()]
+        let bi: i32 = 0
+        while bi < 3 {
+            let bp = spring_eval(max_f64(lt - bi.to_f64() * 0.24, 0.0), 220.0, 16.0)
+            let b_cl = clamp_f64(bp, 0.0, 1.0)
+            let by = 690.0 + bi.to_f64() * 175.0 + lerp(44.0, 0.0, b_cl)
+
+            // Rotating/popping 4-point editorial sparkle ✦
+            let sp_col = if bi == 0 { vermilion } else if bi == 1 { violet } else { cobalt }
+            media_ffi.draw_sparkle(surf, 138.0, by + 34.0, 26.0 * b_cl, media_ffi.rgba(sp_col.r, sp_col.g, sp_col.b, b_cl * exit_a))
+            media_ffi.draw_text(surf, bullets[bi.to_u64()], "@grotesk 42", 192.0, by + 6.0, w - 240.0, 0, media_ffi.rgba(ink.r, ink.g, ink.b, b_cl * exit_a), -0.8, 0.0)
+            media_ffi.draw_line(surf, 110.0, by + 98.0, w - 110.0, by + 98.0, 1.5, media_ffi.rgba(16.0/255.0, 18.0/255.0, 24.0/255.0, 0.12 * b_cl * exit_a))
+            bi = bi + 1
+        }
+    } else {
+        // ============================================================
+        // BEAT 5: TACTILE 3D [ FOLLOW ↖ ] BUTTON PRESS FINALE
+        // ============================================================
+        let lt = t_s - 9.4
+        let p = ease_out_cubic(clamp_f64(lt / 0.35, 0.0, 1.0))
+
+        // Cursor arrives at button and presses down at lt=0.65s
+        let cur_p = ease_in_out_cubic(clamp_f64((lt - 0.15) / 0.48, 0.0, 1.0))
+        let pressed = lt >= 0.65
+        let click_pulse = clamp_f64((lt - 0.65) / 0.45, 0.0, 1.0)
+        let press_dy = if pressed { 8.0 } else { 0.0 }
+
+        let btn_w = 500.0
+        let btn_h = 132.0
+        let btn_x = (w - btn_w) * 0.5
+        let btn_y = 840.0
+
+        // 3D hard-offset extruded button shadow
+        media_ffi.fill_rect(surf, btn_x + 10.0, btn_y + 12.0, btn_w, btn_h, 28.0, media_ffi.rgba(ink.r, ink.g, ink.b, p))
+        // Main button face (flips to Cobalt on press!)
+        let btn_col = if pressed { cobalt } else { paper }
+        let txt_col = if pressed { paper } else { ink }
+        media_ffi.fill_rect(surf, btn_x + press_dy * 0.6, btn_y + press_dy, btn_w, btn_h, 28.0, media_ffi.rgba(btn_col.r, btn_col.g, btn_col.b, p))
+        media_ffi.stroke_rect(surf, btn_x + press_dy * 0.6, btn_y + press_dy, btn_w, btn_h, 28.0, 4.0, media_ffi.rgba(ink.r, ink.g, ink.b, p))
+        media_ffi.draw_text_centered(surf, sc.cta_button, "@display 50", btn_x + press_dy * 0.6 + btn_w * 0.5, btn_y + press_dy + btn_h * 0.5, btn_w - 40.0, media_ffi.rgba(txt_col.r, txt_col.g, txt_col.b, p), 4.0, 0.0)
+
+        media_ffi.draw_text_centered(surf, sc.cta_handle, "@serif 48", w * 0.5, 1075.0, w - 160.0, media_ffi.rgba(violet.r, violet.g, violet.b, p), -0.5, 0.0)
+
+        // Cursor hovering and clicking button
+        let cx = lerp(w - 120.0, btn_x + btn_w - 75.0, cur_p)
+        let cy = lerp(1280.0, btn_y + btn_h - 32.0 + press_dy, cur_p)
+        media_ffi.draw_cursor(surf, cx, cy, 1.75, click_pulse, ink)
+    }
+
+    // Bottom editorial footer
+    media_ffi.draw_line(surf, 64.0, h - 110.0, w - 64.0, h - 110.0, 1.5, media_ffi.rgba(16.0/255.0, 18.0/255.0, 24.0/255.0, 0.14))
+    media_ffi.draw_text(surf, "9:16 VERTICAL  ·  60 FPS", "@mono 18", 64.0, h - 86.0, 400.0, 0, muted, 2.0, 0.0)
+    media_ffi.draw_text(surf, "HEMA ENGINE", "@mono 18", w - 364.0, h - 86.0, 300.0, 2, muted, 2.0, 0.0)
+}
+
+pub fn render_editorial_short_mp4(sc: EditorialShortScene, out_path: str) -> (RenderStats, SlopAuditReport) needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let audit = audit_scene_anti_slop("editorial_short_9x16", 4, 6, true, false, sc.hook_line_1, 0.0)
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 6500, true)?
+
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_editorial_short_frame(surf, sc, t_s)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(sc.duration_s)
+    mix_editorial_short_bed(mut abuf, 0.55)
+    mix_whoosh(mut abuf, 2.12, 0.28, 0.25)
+    mix_sub_hit(mut abuf, 2.58, 120.0, 0.55, 0.42)
+    mix_ui_click(mut abuf, 5.85, 0.55) // Cursor click on dashed selection box!
+    mix_ui_click(mut abuf, 7.62, 0.35)
+    mix_ui_click(mut abuf, 7.86, 0.35)
+    mix_ui_click(mut abuf, 8.10, 0.35)
+    mix_ui_click(mut abuf, 10.05, 0.65) // Cursor click on 3D FOLLOW button!
+    let rms = master_normalize_lufs(mut abuf, 0.14)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    let st = RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+    (st, audit)
+}

@@ -1,0 +1,166 @@
+{
+  "preset": "music_video",
+  "output": {
+    "mp4_path": "out/hema_v31_music_video_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d26_poster.jpg",
+    "qa_sheet_path": "out/hema_v31_music_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d26_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "short_name": "HEMA",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/23-hema-v31-all-presets/music_track.wav",
+    "intro_lead_sec": 0.0
+  },
+  "lyrics": [
+    {
+      "start_sec": 0.2,
+      "end_sec": 3.0,
+      "zone": "bottom-center",
+      "text": "From the red earth of Kigali to the western sea"
+    },
+    {
+      "start_sec": 3.0,
+      "end_sec": 6.0,
+      "zone": "lower-left",
+      "text": "Every candle in the library sets a future free"
+    },
+    {
+      "start_sec": 6.0,
+      "end_sec": 9.0,
+      "zone": "upper-right",
+      "text": "Across the golden corridors where new ideas rise"
+    },
+    {
+      "start_sec": 9.0,
+      "end_sec": 12.0,
+      "zone": "center-stage",
+      "text": "One Africa, one chorus beneath the open skies",
+      "subtitle": "HEMA CULTURAL INTERLUDE"
+    },
+    {
+      "start_sec": 12.0,
+      "end_sec": 14.8,
+      "zone": "lower-right",
+      "text": "A legacy in bloom for generations yet to come"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "mv1",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 3.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/dusk.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.08,
+          "pan_x": [
+            0.0,
+            0.02
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "id": "mv2",
+      "type": "media_with_glass",
+      "start_sec": 3.0,
+      "end_sec": 6.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/library.jpg",
+        "ken_burns": {
+          "zoom_start": 1.02,
+          "zoom_end": 1.09,
+          "pan_x": [
+            0.0,
+            -0.02
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "id": "mv3",
+      "type": "media_with_glass",
+      "start_sec": 6.0,
+      "end_sec": 9.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.07,
+          "pan_x": [
+            0.0,
+            0.02
+          ],
+          "pan_y": [
+            0.0,
+            -0.01
+          ]
+        }
+      }
+    },
+    {
+      "id": "mv4",
+      "type": "media_with_glass",
+      "start_sec": 9.0,
+      "end_sec": 12.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/dusk.jpg",
+        "ken_burns": {
+          "zoom_start": 1.04,
+          "zoom_end": 1.1,
+          "pan_x": [
+            -0.01,
+            0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    {
+      "id": "mv5",
+      "type": "media_with_glass",
+      "start_sec": 12.0,
+      "end_sec": 15.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": {
+          "zoom_start": 1.01,
+          "zoom_end": 1.06,
+          "pan_x": [
+            0.01,
+            -0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    }
+  ]
+}

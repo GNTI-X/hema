@@ -1,0 +1,38 @@
+{
+  "title": "Ref 09 1:1 Replication - twoclipping-221cab (Screen to Wall Studio)",
+  "brand": "hema.",
+  "version": "v1.0.5",
+  "style": "paper_ui",
+  "width": 1440,
+  "height": 1440,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.04,
+  "fade_out_s": 0.12,
+  "show_hud": false,
+  "cta": "",
+  "segments": [
+    {
+      "module": "screen_to_wall_studio",
+      "style": "paper_ui",
+      "duration_s": 29.0,
+      "transition": "cut",
+      "kicker": "from screen to wall.",
+      "headline": "hema.",
+      "subheadline": "the print",
+      "badge": "$129",
+      "items": [
+        "demos/09-screen-to-wall-studio/assets/plate_door.jpg",
+        "demos/09-screen-to-wall-studio/assets/plate_arch.jpg",
+        "demos/09-screen-to-wall-studio/assets/plate_arch_golden.jpg",
+        "demos/09-screen-to-wall-studio/assets/plate_astronaut.jpg"
+      ],
+      "metric_num": 91,
+      "metric_label": "Golden hour",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#181818",
+      "elements": []
+    }
+  ]
+}

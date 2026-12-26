@@ -1,0 +1,402 @@
+namespace core
+
+// =========================================================================
+// HEMA DOCTOR: Real Geometric Overlap, Optical Centering, Safe-Zone,
+// Studio Font Pack, Curve Smoothness & Anti-AI-Slop Diagnostic Engine
+// =========================================================================
+
+pub struct LayoutBox {
+    pub id: str
+    pub x: f64
+    pub y: f64
+    pub w: f64
+    pub h: f64
+    pub allow_overlap: bool
+    pub expected_cx: f64
+}
+
+pub struct DoctorReport {
+    pub target: str
+    pub score: i32
+    pub passed: bool
+    pub boxes_checked: i32
+    pub intentional_overlaps: i32
+    pub collisions: i32
+    pub alignment_drifts: i32
+    pub safe_zone_clips: i32
+    pub findings: Vec<str>
+}
+
+pub fn make_centered_text_box(
+    surf: i32, id: str, text: str, font_desc: str,
+    cx: f64, cy: f64, max_w: f64, tracking_px: f64,
+    allow_overlap: bool
+) -> LayoutBox needs { media_ffi.NativeMedia } {
+    let tb = media_ffi.measure_text_extents(surf, text, font_desc, max_w, tracking_px)
+    LayoutBox {
+        id: id.clone(),
+        x: cx - tb.ink_w * 0.5,
+        y: cy - tb.ink_h * 0.5,
+        w: tb.ink_w,
+        h: tb.ink_h,
+        allow_overlap,
+        expected_cx: cx,
+    }
+}
+
+pub fn make_left_text_box(
+    surf: i32, id: str, text: str, font_desc: str,
+    x: f64, y: f64, max_w: f64, tracking_px: f64,
+    allow_overlap: bool
+) -> LayoutBox needs { media_ffi.NativeMedia } {
+    let tb = media_ffi.measure_text_extents(surf, text, font_desc, max_w, tracking_px)
+    LayoutBox {
+        id: id.clone(),
+        x: x + tb.ink_x,
+        y: y + tb.ink_y,
+        w: tb.ink_w,
+        h: tb.ink_h,
+        allow_overlap,
+        expected_cx: -1.0,
+    }
+}
+
+pub fn audit_frame_layout(
+    beat_name: str,
+    canvas_w: f64,
+    canvas_h: f64,
+    margin_x: f64,
+    margin_y: f64,
+    boxes: [LayoutBox],
+    mut rep: DoctorReport
+) {
+    let n = boxes.len()
+    let i: u64 = 0
+    while i < n {
+        let a = boxes[i]
+        rep.boxes_checked = rep.boxes_checked + 1
+
+        // 1. Optical centering drift check
+        if a.expected_cx > 0.0 {
+            let actual_cx = a.x + a.w * 0.5
+            let drift = abs_f64(actual_cx - a.expected_cx)
+            if drift > 1.5 {
+                rep.alignment_drifts = rep.alignment_drifts + 1
+                rep.score = rep.score - 10
+                rep.findings.push("[ALIGN] ${beat_name}: '${a.id}' off-center by ${drift.to_i32()}px")
+            }
+        }
+
+        // 2. Canvas & safe-zone clipping check (foreground elements only)
+        if !a.allow_overlap {
+            if a.x < margin_x - 1.0 || a.x + a.w > canvas_w - margin_x + 1.0 ||
+               a.y < margin_y - 1.0 || a.y + a.h > canvas_h - margin_y + 1.0 {
+                rep.safe_zone_clips = rep.safe_zone_clips + 1
+                rep.score = rep.score - 12
+                rep.findings.push("[SAFE-ZONE] ${beat_name}: '${a.id}' (${a.x.to_i32()},${a.y.to_i32()} ${a.w.to_i32()}x${a.h.to_i32()}) crosses safe margin")
+            }
+        }
+
+        // 3. Pairwise AABB collision check (distinguishing intentional vs unintended overlaps)
+        let j: u64 = i + 1
+        while j < n {
+            let b = boxes[j]
+            let ox = min_f64(a.x + a.w, b.x + b.w) - max_f64(a.x, b.x)
+            let oy = min_f64(a.y + a.h, b.y + b.h) - max_f64(a.y, b.y)
+            if ox > 1.0 && oy > 1.0 {
+                if a.allow_overlap || b.allow_overlap {
+                    rep.intentional_overlaps = rep.intentional_overlaps + 1
+                } else {
+                    rep.collisions = rep.collisions + 1
+                    rep.score = rep.score - 20
+                    rep.findings.push("[OVERLAP] ${beat_name}: '${a.id}' collides with '${b.id}' by ${ox.to_i32()}x${oy.to_i32()}px")
+                }
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+}
+
+pub fn check_studio_font_presets(surf: i32, mut rep: DoctorReport) needs { media_ffi.NativeMedia } {
+    let presets = ["@display 64", "@syne 48", "@grotesk 42", "@serif 56", "@mono 20", "@hand 44"]
+    let i: u64 = 0
+    while i < presets.len() {
+        let p = presets[i]
+        let tb = media_ffi.measure_text_extents(surf, "HEMA 60FPS", p, 0.0, 0.0)
+        if tb.ink_w < 20.0 || tb.ink_h < 8.0 {
+            rep.score = rep.score - 15
+            rep.findings.push("[FONT] Preset '${p}' failed to measure valid glyph ink extents")
+        }
+        i = i + 1
+    }
+}
+
+pub fn run_doctor_showreel(sc: ShowreelScene) -> DoctorReport needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let rep = DoctorReport {
+        target: "showreel_16x9",
+        score: 100,
+        passed: true,
+        boxes_checked: 0,
+        intentional_overlaps: 0,
+        collisions: 0,
+        alignment_drifts: 0,
+        safe_zone_clips: 0,
+        findings: Vec.new(),
+    }
+
+    check_studio_font_presets(surf, mut rep)
+
+    // Beat 1: Callouts vs Floor & Ball peak
+    let b1: Vec<LayoutBox> = Vec.new()
+    b1.push(make_left_text_box(surf, "hud_tc", "TC 00:00:01:00   ·   F0060", "@mono 15", 84.0, 42.0, 520.0, 1.2, false))
+    b1.push(make_left_text_box(surf, "beat1_title", "SQUASH & STRETCH", "@syne 46", 180.0, 148.0, 900.0, -1.0, false))
+    b1.push(make_left_text_box(surf, "beat1_sub", "ANTICIPATION  ·  SPRING PHYSICS  ·  60 FPS", "@mono 17", 184.0, 214.0, 900.0, 2.2, false))
+    b1.push(LayoutBox { id: "ball_arc_envelope", x: 208.0, y: 290.0, w: w - 416.0, h: 495.0, allow_overlap: false, expected_cx: -1.0 })
+    audit_frame_layout("Beat1_SquashStretch", w, h, 36.0, 32.0, b1.view_of(), mut rep)
+
+    // Beat 2A: [FRAME] inside dashed bounding box + dimension pill below
+    let b2a: Vec<LayoutBox> = Vec.new()
+    let bw = 1372.0
+    let bh = 337.0
+    let bx = (w - bw) * 0.5
+    let by = (h - bh) * 0.5 - 10.0
+    b2a.push(LayoutBox { id: "dashed_frame_box", x: bx, y: by, w: bw, h: bh, allow_overlap: true, expected_cx: w * 0.5 })
+    b2a.push(make_centered_text_box(surf, "frame_word", sc.frame_word, "@display 205", w * 0.5, by + bh * 0.5, bw - 40.0, -4.0, false))
+    b2a.push(LayoutBox { id: "dim_pill", x: w * 0.5 - 115.0, y: by + bh + 22.0, w: 230.0, h: 42.0, allow_overlap: false, expected_cx: w * 0.5 })
+    b2a.push(make_centered_text_box(surf, "dim_pill_text", "1372 x 337", "@mono 20", w * 0.5, by + bh + 43.0, 220.0, 1.2, true))
+    audit_frame_layout("Beat2A_FrameBox", w, h, 36.0, 32.0, b2a.view_of(), mut rep)
+
+    // Beat 2B: RGB-split CODE slam + pill below
+    let b2b: Vec<LayoutBox> = Vec.new()
+    b2b.push(make_centered_text_box(surf, "code_word", sc.code_word, "@display 240", w * 0.5, h * 0.5 - 24.0, w, -6.0, false))
+    b2b.push(LayoutBox { id: "native_pill", x: w * 0.5 - 245.0, y: h * 0.5 + 150.0, w: 490.0, h: 48.0, allow_overlap: false, expected_cx: w * 0.5 })
+    audit_frame_layout("Beat2B_CodeSlam", w, h, 36.0, 32.0, b2b.view_of(), mut rep)
+
+    // Beat 3: Left 3D telemetry vs shifted 3D wireframe torus
+    let b3: Vec<LayoutBox> = Vec.new()
+    b3.push(make_left_text_box(surf, "3d_title", "3D PROJECTION", "@syne 44", 110.0, 148.0, 740.0, -1.0, false))
+    b3.push(make_left_text_box(surf, "3d_sub", "mesh: torus  ·  verts: 336  ·  pure Blood", "@mono 16", 114.0, 228.0, 620.0, 1.2, false))
+    b3.push(LayoutBox { id: "torus_3d_bounds", x: w * 0.58 - 390.0, y: h * 0.5 - 320.0, w: 780.0, h: 640.0, allow_overlap: false, expected_cx: -1.0 })
+    audit_frame_layout("Beat3_3DTorus", w, h, 36.0, 32.0, b3.view_of(), mut rep)
+
+    // Beat 5A: Acid Lime Odometer
+    let b5a: Vec<LayoutBox> = Vec.new()
+    b5a.push(make_centered_text_box(surf, "odo_kicker", "THROUGHPUT BENCHMARK", "@mono 22", w * 0.5, 290.0, w, 4.0, false))
+    b5a.push(make_centered_text_box(surf, "odo_num", "5,820", "@display 235", w * 0.5, 510.0, w, -6.0, false))
+    b5a.push(LayoutBox { id: "odo_unit_pill", x: w * 0.5 - 300.0, y: 695.0, w: 600.0, h: 54.0, allow_overlap: false, expected_cx: w * 0.5 })
+    audit_frame_layout("Beat5A_Odometer", w, h, 36.0, 32.0, b5a.view_of(), mut rep)
+
+    // Beat 5B: Concentric rings vs HUD + center 60/FPS badge
+    let b5b: Vec<LayoutBox> = Vec.new()
+    b5b.push(LayoutBox { id: "top_hud_band", x: 44.0, y: 36.0, w: w - 88.0, h: 40.0, allow_overlap: false, expected_cx: -1.0 })
+    b5b.push(LayoutBox { id: "outer_ring_bounds", x: w * 0.5 - 360.0, y: h * 0.5 - 360.0, w: 720.0, h: 720.0, allow_overlap: false, expected_cx: w * 0.5 })
+    b5b.push(LayoutBox { id: "bottom_hud_band", x: 44.0, y: h - 76.0, w: w - 88.0, h: 40.0, allow_overlap: false, expected_cx: -1.0 })
+    b5b.push(make_centered_text_box(surf, "badge_60", "60", "@display 86", w * 0.5, h * 0.5 - 16.0, 180.0, -2.0, true))
+    b5b.push(make_centered_text_box(surf, "badge_fps", "FPS", "@mono 19", w * 0.5, h * 0.5 + 50.0, 180.0, 4.0, true))
+    audit_frame_layout("Beat5B_ConcentricRings", w, h, 36.0, 32.0, b5b.view_of(), mut rep)
+
+    // Beat 6: Studio signature outro
+    let b6: Vec<LayoutBox> = Vec.new()
+    b6.push(make_centered_text_box(surf, "outro_brand", "${sc.brand}.", "@display 188", w * 0.5, h * 0.5 - 52.0, w, -4.0, false))
+    b6.push(LayoutBox { id: "outro_bar", x: w * 0.5 - 120.0, y: h * 0.5 + 74.0, w: 240.0, h: 6.0, allow_overlap: false, expected_cx: w * 0.5 })
+    b6.push(make_centered_text_box(surf, "outro_sub", sc.subtitle, "@mono 21", w * 0.5, h * 0.5 + 128.0, w - 160.0, 3.0, false))
+    audit_frame_layout("Beat6_StudioOutro", w, h, 36.0, 32.0, b6.view_of(), mut rep)
+
+    media_ffi.destroy_surface(surf)
+    if rep.score < 0 { rep.score = 0 }
+    rep.passed = rep.collisions == 0 && rep.alignment_drifts == 0 && rep.safe_zone_clips == 0 && rep.score >= 85
+    rep
+}
+
+pub fn run_doctor_short(sc: EditorialShortScene) -> DoctorReport needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let rep = DoctorReport {
+        target: "editorial_short_9x16",
+        score: 100,
+        passed: true,
+        boxes_checked: 0,
+        intentional_overlaps: 0,
+        collisions: 0,
+        alignment_drifts: 0,
+        safe_zone_clips: 0,
+        findings: Vec.new(),
+    }
+
+    check_studio_font_presets(surf, mut rep)
+
+    // Beat 1: Hook Sans + Italic Serif + Sparkle
+    let b1: Vec<LayoutBox> = Vec.new()
+    b1.push(make_centered_text_box(surf, "hook_sans", sc.hook_line_1, "@grotesk-reg 54", w * 0.5, 760.0, w - 160.0, -1.0, false))
+    b1.push(make_centered_text_box(surf, "hook_serif", sc.hook_serif, "@serif 116", w * 0.5, 895.0, w - 120.0, -1.5, false))
+    b1.push(LayoutBox { id: "hook_sparkle", x: w - 157.0, y: 720.0, w: 44.0, h: 44.0, allow_overlap: false, expected_cx: -1.0 })
+    audit_frame_layout("Short_Beat1_Hook", w, h, 48.0, 120.0, b1.view_of(), mut rep)
+
+    // Beat 2: Sub-line + Impact word inside highlighter bar (intentional bar behind text)
+    let b2: Vec<LayoutBox> = Vec.new()
+    b2.push(make_centered_text_box(surf, "beat2_sub", sc.beat2_sub, "@ui-reg 40", w * 0.5, 720.0, w - 200.0, -0.5, false))
+    b2.push(LayoutBox { id: "impact_highlighter", x: w * 0.5 - 440.0, y: 920.0 - 76.0, w: 880.0, h: 152.0, allow_overlap: true, expected_cx: w * 0.5 })
+    b2.push(make_centered_text_box(surf, "beat2_impact", sc.beat2_impact, "@display 110", w * 0.5, 920.0, 920.0, -3.0, false))
+    audit_frame_layout("Short_Beat2_Impact", w, h, 48.0, 120.0, b2.view_of(), mut rep)
+
+    // Beat 3: Kicker + Dashed selection box + Quote + Cursor click (intentional cursor overlay)
+    let b3: Vec<LayoutBox> = Vec.new()
+    b3.push(make_centered_text_box(surf, "reality_kicker", "THE REALITY", "@mono 22", w * 0.5, 722.0, w - 160.0, 4.0, false))
+    b3.push(LayoutBox { id: "dashed_box", x: 96.0, y: 770.0, w: w - 192.0, h: 258.0, allow_overlap: true, expected_cx: w * 0.5 })
+    b3.push(make_centered_text_box(surf, "selection_quote", sc.selection_quote, "@serif 56", w * 0.5, 770.0 + 129.0, w - 256.0, -0.5, false))
+    b3.push(LayoutBox { id: "mouse_cursor", x: w - 134.0, y: 1002.0, w: 44.0, h: 60.0, allow_overlap: true, expected_cx: -1.0 })
+    audit_frame_layout("Short_Beat3_Selection", w, h, 48.0, 120.0, b3.view_of(), mut rep)
+
+    // Beat 4: ✦ Sparkle Bullets
+    let b4: Vec<LayoutBox> = Vec.new()
+    b4.push(make_left_text_box(surf, "b4_kicker", "BUILT DIFFERENT", "@mono 24", 110.0, 560.0, w - 220.0, 4.0, false))
+    b4.push(make_left_text_box(surf, "bullet_1", sc.bullet_1, "@grotesk 42", 192.0, 696.0, w - 240.0, -0.8, false))
+    b4.push(make_left_text_box(surf, "bullet_2", sc.bullet_2, "@grotesk 42", 192.0, 871.0, w - 240.0, -0.8, false))
+    b4.push(make_left_text_box(surf, "bullet_3", sc.bullet_3, "@grotesk 42", 192.0, 1046.0, w - 240.0, -0.8, false))
+    audit_frame_layout("Short_Beat4_Bullets", w, h, 48.0, 120.0, b4.view_of(), mut rep)
+
+    // Beat 5: Tactile 3D Button + Handle
+    let b5: Vec<LayoutBox> = Vec.new()
+    b5.push(LayoutBox { id: "cta_button", x: (w - 500.0) * 0.5, y: 840.0, w: 500.0, h: 132.0, allow_overlap: false, expected_cx: w * 0.5 })
+    b5.push(make_centered_text_box(surf, "cta_btn_text", sc.cta_button, "@display 50", w * 0.5, 840.0 + 66.0, 490.0, 4.0, true))
+    b5.push(make_centered_text_box(surf, "cta_handle", sc.cta_handle, "@serif 48", w * 0.5, 1075.0, w - 160.0, -0.5, false))
+    audit_frame_layout("Short_Beat5_CTA", w, h, 48.0, 120.0, b5.view_of(), mut rep)
+
+    media_ffi.destroy_surface(surf)
+    if rep.score < 0 { rep.score = 0 }
+    rep.passed = rep.collisions == 0 && rep.alignment_drifts == 0 && rep.safe_zone_clips == 0 && rep.score >= 85
+    rep
+}
+
+pub fn run_doctor_doodle(sc: DoodleScene) -> DoctorReport {
+    let tl = compile_doodle_scene_timeline(sc)
+    let rep = DoctorReport {
+        target: "whiteboard_doodle_curves",
+        score: 100,
+        passed: true,
+        boxes_checked: tl.strokes.len().to_i32(),
+        intentional_overlaps: 0,
+        collisions: 0,
+        alignment_drifts: 0,
+        safe_zone_clips: 0,
+        findings: Vec.new(),
+    }
+
+    // Verify smooth curved geometry exists (multi-point strokes with >= 10 samples)
+    let smooth_strokes: i32 = 0
+    let i: u64 = 0
+    while i < tl.strokes.len() {
+        let st = tl.strokes[i]
+        let n_pts = st.pts_xy.len() / 2
+        if n_pts >= 10 {
+            smooth_strokes = smooth_strokes + 1
+        }
+        i = i + 1
+    }
+    if smooth_strokes < 4 {
+        rep.score = rep.score - 25
+        rep.findings.push("[CURVES] Doodle contains too few smooth multi-point Bezier/spline strokes (${smooth_strokes})")
+    }
+
+    if rep.score < 0 { rep.score = 0 }
+    rep.passed = rep.score >= 85
+    rep
+}
+
+pub fn format_doctor_report(rep: DoctorReport) -> str {
+    let status = if rep.passed { "HEALTHY" } else { "ISSUES_FOUND" }
+    let out = "[hema-doctor] ${rep.target} | ${status} | score=${rep.score}/100 | checked=${rep.boxes_checked} | collisions=${rep.collisions} | intentional_overlaps=${rep.intentional_overlaps} | align_drifts=${rep.alignment_drifts} | safe_zone_clips=${rep.safe_zone_clips}\n"
+    let i: u64 = 0
+    while i < rep.findings.len() {
+        out = "${out}  ! ${rep.findings[i]}\n"
+        i = i + 1
+    }
+    if !rep.passed {
+        out = "${out}  -> Next step: run `hema doctor --fix glass <config.json>` or `hema guide doctor` for safe-zone & collision rules.\n"
+    }
+    out
+}
+
+pub fn run_doctor_glass(sc: LiquidGlassScene) -> DoctorReport needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+    let rep = DoctorReport {
+        target: "liquid_glass_16x9",
+        score: 100,
+        passed: true,
+        boxes_checked: 0,
+        intentional_overlaps: 0,
+        collisions: 0,
+        alignment_drifts: 0,
+        safe_zone_clips: 0,
+        findings: Vec.new(),
+    }
+
+    check_studio_font_presets(surf, mut rep)
+
+    // Beat 1: Hero Glass Card
+    let py = (h - 490.0) * 0.5
+    let b1: Vec<LayoutBox> = Vec.new()
+    b1.push(LayoutBox { id: "hero_glass_panel", x: (w - 1320.0) * 0.5, y: py, w: 1320.0, h: 490.0, allow_overlap: true, expected_cx: w * 0.5 })
+    b1.push(make_centered_text_box(surf, "glass_eyebrow", sc.eyebrow, "@mono 16", w * 0.5, py + 67.0, 400.0, 2.5, false))
+    b1.push(make_centered_text_box(surf, "glass_headline", sc.headline, "@display 86", w * 0.5, py + 224.0, 1200.0, -2.5, false))
+    b1.push(make_centered_text_box(surf, "glass_subheadline", sc.subheadline, "@ui-reg 28", w * 0.5, py + 394.0, 1140.0, 0.0, false))
+    audit_frame_layout("Glass_Beat1_Hero", w, h, 48.0, 48.0, b1.view_of(), mut rep)
+
+    // Beat 3: 2-Column Glass Metrics (strict text-vs-text collision check inside both cards)
+    let cw = 640.0
+    let ch = 360.0
+    let cy_box = (h - ch) * 0.5
+    let x1 = w * 0.5 - cw - 36.0
+    let x2 = w * 0.5 + 36.0
+    let b3: Vec<LayoutBox> = Vec.new()
+    b3.push(LayoutBox { id: "metric_card_1", x: x1, y: cy_box, w: cw, h: ch, allow_overlap: true, expected_cx: -1.0 })
+    b3.push(LayoutBox { id: "metric_card_2", x: x2, y: cy_box, w: cw, h: ch, allow_overlap: true, expected_cx: -1.0 })
+    b3.push(make_centered_text_box(surf, "m1_val", sc.metric_1_val, "@display 96", x1 + cw * 0.5, cy_box + 142.0, cw - 48.0, -3.0, false))
+    b3.push(make_centered_text_box(surf, "m1_label", sc.metric_1_label, "@mono 20", x1 + cw * 0.5, cy_box + 268.0, cw - 48.0, 2.5, false))
+    b3.push(make_centered_text_box(surf, "m2_val", sc.metric_2_val, "@display 96", x2 + cw * 0.5, cy_box + 142.0, cw - 48.0, -3.0, false))
+    b3.push(make_centered_text_box(surf, "m2_label", sc.metric_2_label, "@mono 20", x2 + cw * 0.5, cy_box + 268.0, cw - 48.0, 2.5, false))
+    audit_frame_layout("Glass_Beat3_Metrics", w, h, 48.0, 48.0, b3.view_of(), mut rep)
+
+    // Beat 4: CTA Outro
+    let b4: Vec<LayoutBox> = Vec.new()
+    let bsz = fit_font_size(sc.brand, 144, 10, 72)
+    b4.push(make_centered_text_box(surf, "glass_brand", sc.brand, "@display ${bsz}", w * 0.5, h * 0.5 - 92.0, w - 180.0, -4.0, false))
+    b4.push(LayoutBox { id: "glass_cta_pill", x: w * 0.5 - 210.0, y: h * 0.5 + 32.0, w: 420.0, h: 86.0, allow_overlap: false, expected_cx: w * 0.5 })
+    b4.push(make_centered_text_box(surf, "glass_cta_url", sc.cta_url, "@mono 20", w * 0.5, h * 0.5 + 168.0, 420.0, 2.5, false))
+    audit_frame_layout("Glass_Beat4_Outro", w, h, 48.0, 48.0, b4.view_of(), mut rep)
+
+    media_ffi.destroy_surface(surf)
+    if rep.score < 0 { rep.score = 0 }
+    rep.passed = rep.collisions == 0 && rep.alignment_drifts == 0 && rep.safe_zone_clips == 0 && rep.score >= 85
+    rep
+}
+
+// Hema Doctor --fix: Automatically clamps overflowing agent-generated copy to safe measured bounds
+pub fn doctor_autofix_glass(mut sc: LiquidGlassScene) -> i32 needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let fixes: i32 = 0
+    if sc.headline.len() > 30 {
+        let tb = media_ffi.measure_text_extents(surf, sc.headline, "@display 86", 1200.0, -2.5)
+        if tb.ink_h > 130.0 {
+            sc.headline = sc.headline[0..28].clone()
+            fixes = fixes + 1
+        }
+    }
+    if sc.subheadline.len() > 74 {
+        sc.subheadline = sc.subheadline[0..72].clone()
+        fixes = fixes + 1
+    }
+    if sc.eyebrow.len() > 28 {
+        sc.eyebrow = sc.eyebrow[0..26].clone()
+        fixes = fixes + 1
+    }
+    media_ffi.destroy_surface(surf)
+    fixes
+}

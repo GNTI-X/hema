@@ -1,0 +1,36 @@
+name: Hema CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  hygiene-and-c-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MIT/BSD/Apache native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            build-essential clang pkg-config \
+            libcairo2-dev libpango1.0-dev libfontconfig1-dev \
+            librsvg2-dev libgdk-pixbuf-2.0-dev \
+            libopenh264-dev libvo-aacenc-dev
+
+      - name: Verify zero GPL/FFmpeg/Chromium core dependencies
+        run: |
+          ! grep -rnE "libavcodec|libavformat|libx264|libx265|playwright|puppeteer" pkg/ app/
+
+      - name: Validate npm CLI syntax
+        run: |
+          node --check npm/bin/hema.js
+
+      - name: Verify all 5 bundled agent SKILL.md files exist
+        run: |
+          for s in hema-video-engine hema-general hema-news hema-doodle hema-launch; do
+            test -f "skill/$s/SKILL.md"
+          done

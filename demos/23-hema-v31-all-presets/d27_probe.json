@@ -1,0 +1,12 @@
+{
+  "mp4_path": "out/hema_v32_video_broll_broadcast_1080p.mp4",
+  "poster_path": "demos/23-hema-v31-all-presets/d27_poster.jpg",
+  "qa_sheet_path": "out/hema_v32_video_broll_qa_sheet.jpg",
+  "width": 1920,
+  "height": 1080,
+  "fps": 24,
+  "frames": 288,
+  "duration_sec": 12.000,
+  "target_lufs": -14.0,
+  "measured_lufs": -14.0
+}

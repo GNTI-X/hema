@@ -1,0 +1,111 @@
+{
+  "title": "LinearFlow Paper UI Launch",
+  "brand": "LINEARFLOW",
+  "version": "v2.0",
+  "style": "prompt_bar",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.45,
+  "fade_out_s": 0.75,
+  "show_hud": true,
+  "cta": "linearflow.app",
+  "segments": [
+    {
+      "module": "prompt_bar",
+      "style": "prompt_bar",
+      "duration_s": 2.5,
+      "transition": "cut",
+      "kicker": "01 / PROMPT TO WORKFLOW",
+      "headline": "Ship sprint plans from a single prompt.",
+      "subheadline": "Zero drag-and-drop boilerplate. Instant keyboard flow.",
+      "badge": "",
+      "items": [
+        "AutoTriage",
+        "SpringUI",
+        "LiveSync",
+        "ZeroLag"
+      ],
+      "metric_num": 0,
+      "metric_label": "",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "",
+      "elements": [
+        {
+          "kind": "pill",
+          "text": "NEW v2.0",
+          "x": 96.0,
+          "y": 92.0,
+          "w": 175.0,
+          "h": 38.0,
+          "x2": 0.0,
+          "y2": 0.0,
+          "size": 15,
+          "color": "#FFFFFF",
+          "bg": "#FF5500",
+          "delay_s": 0.15,
+          "anim": "pop"
+        }
+      ]
+    },
+    {
+      "module": "morph_ui_chain",
+      "style": "paper_ui",
+      "duration_s": 3.0,
+      "transition": "flash",
+      "kicker": "02 / ONE OBJECT, FOUR STATES",
+      "headline": "FLUID UI MORPHING.",
+      "subheadline": "Button -> Slider -> Live Analytics -> Command Palette",
+      "badge": "Cmd+K  ->  Deploy Sprint",
+      "items": [
+        "DEPLOY"
+      ],
+      "metric_num": 0,
+      "metric_label": "",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "",
+      "elements": []
+    },
+    {
+      "module": "cursor_ui_demo",
+      "style": "saas_chrome",
+      "duration_s": 2.5,
+      "transition": "fade",
+      "kicker": "03 / DIRECT MANIPULATION",
+      "headline": "CLICK. SHIP. DONE.",
+      "subheadline": "Cursor-driven workspace states with instant feedback",
+      "badge": "",
+      "items": [
+        "PLAN SPRINT",
+        "ASSIGN AI",
+        "SHIP LIVE"
+      ],
+      "metric_num": 0,
+      "metric_label": "",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "",
+      "elements": []
+    },
+    {
+      "module": "cta_outro",
+      "style": "paper_ui",
+      "duration_s": 2.5,
+      "transition": "fade",
+      "kicker": "04 / TRY FREE",
+      "headline": "LINEARFLOW.",
+      "subheadline": "The calmest issue tracker for high-velocity teams.",
+      "badge": "linearflow.app",
+      "items": [],
+      "metric_num": 0,
+      "metric_label": "",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "",
+      "elements": []
+    }
+  ]
+}

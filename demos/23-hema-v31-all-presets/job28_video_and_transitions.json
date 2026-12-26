@@ -1,0 +1,157 @@
+{
+  "preset": "news_hybrid",
+  "is_breaking": true,
+  "output": {
+    "mp4_path": "out/hema_v33_real_video_and_transitions_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d28_poster.jpg",
+    "qa_sheet_path": "out/hema_v33_transitions_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d28_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "masthead_left": "HEMA NEWS DESK",
+    "masthead_tag": "LIVE VIDEO",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "intro_lead_sec": 0.0
+  },
+  "ticker": {
+    "enabled": true,
+    "badge": "LIVE B-ROLL",
+    "badge_color": "#166534",
+    "speed_px_sec": 118.0,
+    "items": [
+      "HEMA V3.3.0 LIVE 60FPS H.264 VIDEO DECODER + 10-TRANSITION BROADCAST LIBRARY",
+      "STRICT MONOTONIC SLOW-DRIFT KEN BURNS: STILL IMAGES NEVER REVERSE OR BOUNCE",
+      "TRANSITIONS: WIPE_DIAGONAL  |  SLIDE_LEFT  |  LUMA_CURTAIN  |  IRIS_ZOOM  |  DIP_TO_BLACK"
+    ]
+  },
+  "scenes": [
+    {
+      "id": "v1",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 4.2,
+      "media": {
+        "kind": "video",
+        "path": "demos/23-hema-v31-all-presets/clean_raw_broll_1080p.mp4",
+        "trim_in": 1.0,
+        "trim_out": 6.0
+      },
+      "masthead_tag": "REAL 60FPS VIDEO",
+      "location_pill": "KIGALI, RWANDA",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "matte_obsidian",
+        "kicker": "REAL MOVING VIDEO BACKGROUND  |  1080P 60FPS H.264",
+        "headline": "Live Moving Footage Under Apple Liquid Glass",
+        "subtitle": "Decoded natively via pure-C99 ISO-BMFF + Cisco OpenH264 BSD decoder."
+      }
+    },
+    {
+      "id": "v2",
+      "type": "editorial_board",
+      "start_sec": 4.2,
+      "end_sec": 7.6,
+      "transition": "wipe_diagonal",
+      "transition_sec": 0.65,
+      "background": "#F5F4F0",
+      "template": "donut_kpis",
+      "kicker": "TRANSITION: WIPE_DIAGONAL (GOLD ACCENT)",
+      "headline": "10 Native Broadcast Transitions Included",
+      "subhead": "Smooth offscreen-composited transitions between video, editorial boards, and lectures",
+      "donuts": [
+        {
+          "value": "10",
+          "percent": 100.0,
+          "label": "Transitions",
+          "detail": "All native Cairo",
+          "color": "#166534"
+        },
+        {
+          "value": "60",
+          "percent": 92.0,
+          "label": "Input FPS",
+          "detail": "Real H.264 B-roll",
+          "color": "#228B4E"
+        },
+        {
+          "value": "0",
+          "percent": 100.0,
+          "label": "Bounce-Back",
+          "detail": "Monotonic Ken Burns",
+          "color": "#D99B26"
+        },
+        {
+          "value": "0",
+          "percent": 100.0,
+          "label": "GPL / FFmpeg",
+          "detail": "100% MIT & BSD",
+          "color": "#1D4ED8"
+        }
+      ],
+      "source_footer": "Hema v3.3.0 Transition Library: crossfade, dip_to_black, dip_to_white, slide_left/right/up, wipe_left, wipe_diagonal, iris_zoom, luma_curtain."
+    },
+    {
+      "id": "v3",
+      "type": "media_with_glass",
+      "start_sec": 7.6,
+      "end_sec": 11.4,
+      "transition": "luma_curtain",
+      "transition_sec": 0.65,
+      "media": {
+        "kind": "video",
+        "path": "demos/23-hema-v31-all-presets/clean_raw_broll_1080p.mp4",
+        "trim_in": 7.0,
+        "trim_out": 13.0
+      },
+      "masthead_tag": "TRANSITION: LUMA_CURTAIN",
+      "location_pill": "NAIROBI, KENYA",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "clean_white_glass",
+        "kicker": "TRIM WINDOW 7.0s TO 13.0s  |  LUMA_CURTAIN REVEAL",
+        "headline": "Zero Frame Drops Over Live Moving Video",
+        "subtitle": "Keyframe-aware trim seeking into the second half of the 60fps clip."
+      }
+    },
+    {
+      "id": "v4",
+      "type": "media_with_glass",
+      "start_sec": 11.4,
+      "end_sec": 15.0,
+      "transition": "slide_left",
+      "transition_sec": 0.55,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.04,
+          "pan_x": [
+            0.0,
+            0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "masthead_tag": "MONOTONIC KEN BURNS",
+      "location_pill": "DAKAR, SENEGAL",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "matte_obsidian",
+        "kicker": "TRANSITION: SLIDE_LEFT  |  SILKY SLOW-DRIFT PHOTO",
+        "headline": "Monotonic Forward-Only Camera Glide",
+        "subtitle": "Still photos drift slowly in one direction and never reverse or bounce."
+      }
+    }
+  ]
+}

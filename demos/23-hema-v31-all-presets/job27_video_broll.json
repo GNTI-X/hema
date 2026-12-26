@@ -1,0 +1,78 @@
+{
+  "preset": "news_hybrid",
+  "is_breaking": true,
+  "output": {
+    "mp4_path": "out/hema_v32_video_broll_broadcast_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d27_poster.jpg",
+    "qa_sheet_path": "out/hema_v32_video_broll_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d27_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "masthead_left": "HEMA NEWS DESK",
+    "masthead_tag": "LIVE VIDEO",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "intro_lead_sec": 0.0
+  },
+  "ticker": {
+    "enabled": true,
+    "badge": "LIVE B-ROLL",
+    "badge_color": "#166534",
+    "speed_px_sec": 115.0,
+    "items": [
+      "NATIVE MIT/BSD MP4 H.264 DECODER STREAMING LIVE MOVING VIDEO BACKGROUNDS AT 1920X1080",
+      "TRUE 3-PASS GAUSSIAN APPLE LIQUID GLASS BLUR COMPOSITED OVER LIVE VIDEO FRAMES",
+      "ZERO FFMPEG  |  ZERO GPL  |  ZERO CHROMIUM  |  HEMA.STUDIO"
+    ]
+  },
+  "scenes": [
+    {
+      "id": "broll_1",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 6.0,
+      "media": {
+        "kind": "video",
+        "path": "demos/23-hema-v31-all-presets/clean_raw_broll_1080p.mp4",
+        "trim_in": 0.5,
+        "trim_out": 3.8
+      },
+      "masthead_tag": "LIVE B-ROLL",
+      "location_pill": "KIGALI, RWANDA",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "matte_obsidian",
+        "kicker": "NATIVE MP4 VIDEO BACKGROUND  |  TRIM 0.5s TO 3.8s",
+        "headline": "Moving H.264 Video Decoded Natively in Hema",
+        "subtitle": "Pure-C99 ISO-BMFF demuxer + Cisco OpenH264 BSD decoder with live glass blur."
+      }
+    },
+    {
+      "id": "broll_2",
+      "type": "media_with_glass",
+      "start_sec": 6.0,
+      "end_sec": 12.0,
+      "media": {
+        "kind": "video",
+        "path": "demos/23-hema-v31-all-presets/clean_raw_broll_1080p.mp4",
+        "trim_in": 4.2,
+        "trim_out": 7.8
+      },
+      "masthead_tag": "LIVE B-ROLL",
+      "location_pill": "DAKAR, SENEGAL",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "clean_white_glass",
+        "kicker": "KEYFRAME-AWARE TRIM SEEK  |  4.2s TO 7.8s",
+        "headline": "Seamless Trim Windows & Cover-Mode Fitting",
+        "subtitle": "Automatic 16:9 center-crop scaling over moving footage at 24fps."
+      }
+    }
+  ]
+}

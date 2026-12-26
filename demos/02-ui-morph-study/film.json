@@ -1,0 +1,33 @@
+{
+  "title": "Ref 02 1:1 Replication - twoclipping-5cba86 (Motion Study 02)",
+  "brand": "HEMA",
+  "version": "v1.0.3",
+  "style": "paper_ui",
+  "width": 1440,
+  "height": 1440,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.05,
+  "fade_out_s": 0.05,
+  "show_hud": false,
+  "cta": "",
+  "segments": [
+    {
+      "module": "ui_morph_study",
+      "style": "paper_ui",
+      "duration_s": 14.0,
+      "transition": "cut",
+      "kicker": "",
+      "headline": "motion study 02",
+      "subheadline": "made in code",
+      "badge": "Generate",
+      "items": [],
+      "metric_num": 84320,
+      "metric_label": "total views",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "",
+      "elements": []
+    }
+  ]
+}

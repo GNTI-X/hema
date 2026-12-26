@@ -1,0 +1,199 @@
+{
+  "preset": "discovery_doc",
+  "output": {
+    "mp4_path": "out/hema_v31_discovery_and_ident_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d25_poster.jpg",
+    "qa_sheet_path": "out/hema_v31_discovery_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d25_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "target_lufs": -16.0
+  },
+  "brand": {
+    "masthead_left": "HEMA DISCOVERY",
+    "masthead_tag": "EARTH & SPACE",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "intro_lead_sec": 0.0
+  },
+  "scenes": [
+    {
+      "id": "disc1",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 3.5,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/dusk.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.06,
+          "pan_x": [
+            0.0,
+            0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "masthead_tag": "EARTH & SPACE",
+      "location_pill": "L2 LAGRANGE POINT",
+      "overlay": {
+        "template": "discovery_scale_card",
+        "diagram": "scale_bar",
+        "position": "left",
+        "kicker": "PRIMARY MIRROR DIAMETER",
+        "value": "6.5 m",
+        "label": "Gold-coated beryllium mirror composed of 18 hexagonal segments."
+      }
+    },
+    {
+      "id": "disc2",
+      "type": "media_with_glass",
+      "start_sec": 3.5,
+      "end_sec": 7.0,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": {
+          "zoom_start": 1.01,
+          "zoom_end": 1.06,
+          "pan_x": [
+            0.0,
+            -0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "masthead_tag": "EARTH & SPACE",
+      "location_pill": "DEEP ORBIT",
+      "overlay": {
+        "template": "discovery_scale_card",
+        "diagram": "orbit_arc",
+        "position": "right",
+        "kicker": "ORBITAL DISTANCE",
+        "value": "1.5M km",
+        "label": "Four times farther from Earth than the Moon, shielded from solar heat."
+      }
+    },
+    {
+      "id": "disc3",
+      "type": "media_with_glass",
+      "start_sec": 7.0,
+      "end_sec": 10.5,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/library.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.05,
+          "pan_x": [
+            0.0,
+            0.01
+          ],
+          "pan_y": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "masthead_tag": "CRYOGENICS",
+      "location_pill": "SUNSHIELD COLD SIDE",
+      "overlay": {
+        "template": "discovery_scale_card",
+        "diagram": "temp_spectrum",
+        "position": "left",
+        "kicker": "OPERATING TEMPERATURE",
+        "value": "-233 C",
+        "label": "Passive five-layer sunshield cools infrared detectors near 40 Kelvin."
+      }
+    },
+    {
+      "id": "ident_map",
+      "type": "ident_map_dark",
+      "start_sec": 10.5,
+      "end_sec": 14.5,
+      "masthead_tag": "STATION IDENT",
+      "location_pill": "PAN-AFRICA",
+      "kicker": "CALL TO THE ACADEMIC PROFESSION  |  24 FEBRUARY 2027",
+      "headline": "One Africa. One Continent. One Academia.",
+      "subhead": "Connecting research hubs from Kigali and Nairobi to Dakar, Cairo, Lagos, and Cape Town.",
+      "url": "hema.studio/live",
+      "map": {
+        "highlight_iso": {
+          "RWA": "#166534",
+          "KEN": "#166534",
+          "SEN": "#166534",
+          "NGA": "#D99B26",
+          "EGY": "#228B4E",
+          "ZAF": "#1D4ED8"
+        },
+        "pins": [
+          {
+            "label": "Kigali",
+            "lat": -1.94,
+            "lon": 30.06
+          },
+          {
+            "label": "Dakar",
+            "lat": 14.71,
+            "lon": -17.46
+          },
+          {
+            "label": "Cairo",
+            "lat": 30.04,
+            "lon": 31.23
+          },
+          {
+            "label": "Cape Town",
+            "lat": -33.92,
+            "lon": 18.42
+          }
+        ],
+        "arcs": [
+          {
+            "from": [
+              -1.94,
+              30.06
+            ],
+            "to": [
+              14.71,
+              -17.46
+            ],
+            "color": "#D99B26"
+          },
+          {
+            "from": [
+              -1.94,
+              30.06
+            ],
+            "to": [
+              30.04,
+              31.23
+            ],
+            "color": "#D99B26"
+          },
+          {
+            "from": [
+              -1.94,
+              30.06
+            ],
+            "to": [
+              -33.92,
+              18.42
+            ],
+            "color": "#D99B26"
+          }
+        ]
+      }
+    }
+  ]
+}

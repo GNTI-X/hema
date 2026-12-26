@@ -1,0 +1,126 @@
+{
+  "preset": "academy_lecture_v3",
+  "output": {
+    "mp4_path": "out/hema_v31_academy_lecture_v3_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d24_poster.jpg",
+    "qa_sheet_path": "out/hema_v31_academy_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d24_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "masthead_left": "HEMA ACADEMY / ILLUSTRATED LECTURE",
+    "course_pill": "TEC 101  |  M1  |  L2",
+    "footer_url": "academy.hema.studio",
+    "presenter": "Amara",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "intro_lead_sec": 0.0,
+    "auto_sync_pauses": false
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "academy_lecture",
+      "template": "title_cover",
+      "start_sec": 0.0,
+      "end_sec": 3.2,
+      "chapter_pill": "01 / TITLE COVER",
+      "presenter": "Amara",
+      "kicker": "MODULE 01  |  LESSON 02",
+      "headline": "Constructive Alignment in Higher Education",
+      "subhead": "Designing measurable outcomes, teaching activities, and authentic assessment tasks as one unified system."
+    },
+    {
+      "id": "s2",
+      "type": "academy_lecture",
+      "template": "editorial_split_50_50",
+      "start_sec": 3.2,
+      "end_sec": 6.4,
+      "chapter_pill": "02 / CORE SYSTEM",
+      "presenter": "Amara",
+      "kicker": "50/50 EDITORIAL SPLIT",
+      "headline": "Why Alignment Beats Content Coverage",
+      "body": "Students learn what they actively practice and what assessment actually rewards. When intended outcomes, learning activities, and rubrics align, deep understanding becomes the path of least resistance.",
+      "callout": "Key Rule: Start with the verb the student must perform, then build the lecture and exam backwards from that verb."
+    },
+    {
+      "id": "s3",
+      "type": "academy_lecture",
+      "template": "pull_quote_synthesis",
+      "start_sec": 6.4,
+      "end_sec": 9.6,
+      "chapter_pill": "03 / SYNTHESIS",
+      "presenter": "Chidi",
+      "quote": "\"What the student does is actually more important in determining what is learned than what the teacher does.\"",
+      "attribution": "JOHN BIGGS  |  CONSTRUCTIVE ALIGNMENT PRINCIPLE",
+      "takeaways": [
+        "Define clear, observable performance verbs instead of vague familiarity goals.",
+        "Match classroom seminars directly to the cognitive level tested in final assessments.",
+        "Give early formative feedback so learners calibrate before high-stakes grading."
+      ]
+    },
+    {
+      "id": "s4",
+      "type": "academy_lecture",
+      "template": "specimen_comparison",
+      "start_sec": 9.6,
+      "end_sec": 12.8,
+      "chapter_pill": "04 / SPECIMEN COMPARISON",
+      "presenter": "Chidi",
+      "headline": "Surface Recall vs. Constructive Alignment",
+      "left": {
+        "tag": "TRADITIONAL MODEL",
+        "title": "Topic-First Delivery",
+        "items": [
+          "Organized around textbook chapter sequence",
+          "Passive one-way lecture slides",
+          "End-of-term recall exams test memorization",
+          "Rubrics revealed only after grading"
+        ]
+      },
+      "right": {
+        "tag": "ALIGNED MODEL",
+        "title": "Outcome-First Design",
+        "items": [
+          "Organized around measurable graduate competencies",
+          "Active problem-solving seminars and critiques",
+          "Authentic projects test synthesis and judgment",
+          "Transparent criteria shared on Day 1"
+        ]
+      }
+    },
+    {
+      "id": "s5",
+      "type": "academy_lecture",
+      "template": "hairline_ledger",
+      "start_sec": 12.8,
+      "end_sec": 16.0,
+      "chapter_pill": "05 / FOUR-STEP LEDGER",
+      "presenter": "Amara",
+      "headline": "Four Steps to Align Any Course Module",
+      "rows": [
+        {
+          "title": "Specify Outcomes",
+          "body": "Write 3 to 5 observable action verbs describing what graduates can build, prove, or evaluate."
+        },
+        {
+          "title": "Design Assessment",
+          "body": "Create an authentic task that requires those exact verbs under realistic conditions."
+        },
+        {
+          "title": "Build Activities",
+          "body": "Structure labs, discussions, and worked examples so students rehearse the assessment skills."
+        },
+        {
+          "title": "Calibrate Rubrics",
+          "body": "Publish clear grading thresholds so learners self-correct before submission."
+        }
+      ]
+    }
+  ]
+}

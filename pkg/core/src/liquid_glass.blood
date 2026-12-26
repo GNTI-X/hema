@@ -1,0 +1,228 @@
+namespace core
+
+// =========================================================================
+// REUSABLE 16:9 LIQUID GLASS PRODUCT LAUNCH TEMPLATE (1920x1080 @ 60fps)
+// Animated Aurora Mesh Backdrop + Live Backdrop-Blurred Frosted Glass Panels
+// + Specular Rim Highlights + Floating Dark-Chrome UI Mockup + 2-Col Metrics
+// =========================================================================
+
+@derive(std.Json)
+pub struct LiquidGlassScene {
+    pub brand: str
+    pub eyebrow: str
+    pub headline: str
+    pub subheadline: str
+    pub window_title: str
+    pub code_line_1: str
+    pub code_line_2: str
+    pub metric_1_val: str
+    pub metric_1_label: str
+    pub metric_2_val: str
+    pub metric_2_label: str
+    pub cta_text: str
+    pub cta_url: str
+    pub width: i32
+    pub height: i32
+    pub fps: i32
+    pub duration_s: f64
+}
+
+pub fn default_liquid_glass_scene() -> LiquidGlassScene {
+    LiquidGlassScene {
+        brand: "HEMA 0.4",
+        eyebrow: "INTRODUCING LIQUID GLASS",
+        headline: "Motion at Native Speed.",
+        subheadline: "Frosted backdrop blur, pure vector type, and zero Chromium.",
+        window_title: "hema-studio  /  render_pipeline.blood",
+        code_line_1: "let glass = hema.liquid_glass(blur: 24, sheen: 0.24)",
+        code_line_2: "hema.encode_async(threads: 0, fps: 60) // H.264 + AAC",
+        metric_1_val: "4.8x",
+        metric_1_label: "FASTER ASYNC ENCODING",
+        metric_2_val: "100/100",
+        metric_2_label: "HEMA DOCTOR VERIFIED",
+        cta_text: "START BUILDING",
+        cta_url: "hema.build",
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        duration_s: 10.0,
+    }
+}
+
+pub fn draw_liquid_glass_frame(surf: i32, sc: LiquidGlassScene, t_s: f64) needs { media_ffi.NativeMedia } {
+    let w = sc.width.to_f64()
+    let h = sc.height.to_f64()
+
+    let bg = media_ffi.rgb_u8(6, 9, 18, 1.0)
+    let orb1 = media_ffi.rgb_u8(37, 99, 235, 1.0)     // Electric Sapphire
+    let orb2 = media_ffi.rgb_u8(139, 92, 246, 1.0)    // Luminous Violet
+    let orb3 = media_ffi.rgb_u8(6, 182, 212, 1.0)     // Cyan Glass Glow
+    let white = media_ffi.rgb_u8(248, 250, 252, 1.0)
+    let silver = media_ffi.rgb_u8(203, 213, 225, 0.88)
+    let cyan = media_ffi.rgb_u8(56, 189, 248, 1.0)
+
+    // 1. Live animated aurora mesh gradient + subtle specular light arcs
+    media_ffi.draw_mesh_gradient(surf, t_s, bg, orb1, orb2, orb3)
+    media_ffi.draw_dot_grid(surf, 64.0, 1.2, media_ffi.rgba(1.0, 1.0, 1.0, 0.06))
+
+    // Ambient floating luminous spheres behind the glass panels so backdrop blur is visibly rich!
+    let sx1 = w * (0.28 + 0.08 * sin_f64(t_s * 0.9))
+    let sy1 = h * (0.45 + 0.10 * cos_f64(t_s * 0.7))
+    let sx2 = w * (0.72 + 0.07 * cos_f64(t_s * 0.8))
+    let sy2 = h * (0.52 + 0.09 * sin_f64(t_s * 0.65))
+    media_ffi.fill_circle(surf, sx1, sy1, 165.0, media_ffi.rgba(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.32))
+    media_ffi.fill_circle(surf, sx2, sy2, 190.0, media_ffi.rgba(168.0/255.0, 85.0/255.0, 247.0/255.0, 0.30))
+
+    if t_s < 3.0 {
+        // ============================================================
+        // BEAT 1: FROSTED LIQUID GLASS HERO CARD
+        // ============================================================
+        let p = spring_eval(t_s, 180.0, 16.0)
+        let pc = clamp_f64(p, 0.0, 1.04)
+        let exit_a = 1.0 - smoothstep(2.65, 2.98, t_s)
+        let dy = lerp(64.0, 0.0, pc)
+
+        let pw = 1320.0
+        let ph = 490.0
+        let px = (w - pw) * 0.5
+        let py = (h - ph) * 0.5 + dy
+
+        media_ffi.draw_liquid_glass_panel(
+            surf, px, py, pw, ph, 38.0, 28,
+            media_ffi.rgba(1.0, 1.0, 1.0, 0.11 * exit_a),
+            0.55 * exit_a,
+            0.26 * exit_a
+        )
+
+        // Eyebrow pill inside top of hero glass card
+        media_ffi.fill_rect(surf, w * 0.5 - 210.0, py + 46.0, 420.0, 42.0, 21.0, media_ffi.rgba(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.20 * exit_a))
+        media_ffi.stroke_rect(surf, w * 0.5 - 210.0, py + 46.0, 420.0, 42.0, 21.0, 1.4, media_ffi.rgba(186.0/255.0, 230.0/255.0, 253.0/255.0, 0.45 * exit_a))
+        media_ffi.draw_text_centered(surf, sc.eyebrow, "@mono 16", w * 0.5, py + 67.0, 400.0, media_ffi.rgba(cyan.r, cyan.g, cyan.b, exit_a), 2.5, 0.0)
+
+        media_ffi.draw_text_centered(surf, sc.headline, "@display 86", w * 0.5, py + 224.0, pw - 120.0, media_ffi.rgba(white.r, white.g, white.b, exit_a), -2.5, 0.20)
+        media_ffi.draw_text_centered(surf, sc.subheadline, "@ui-reg 28", w * 0.5, py + 394.0, pw - 180.0, media_ffi.rgba(silver.r, silver.g, silver.b, 0.90 * exit_a), 0.0, 0.0)
+    } else if t_s < 6.2 {
+        // ============================================================
+        // BEAT 2: FLOATING LIQUID GLASS WORKBENCH MOCKUP + LIVE METERS
+        // ============================================================
+        let lt = t_s - 3.0
+        let p = spring_eval(lt, 190.0, 16.0)
+        let pc = clamp_f64(p, 0.0, 1.03)
+        let exit_a = 1.0 - smoothstep(5.85, 6.18, t_s)
+        let dy = lerp(70.0, 0.0, pc)
+
+        let mw = 1380.0
+        let mh = 640.0
+        let mx = (w - mw) * 0.5
+        let my = (h - mh) * 0.5 + dy
+
+        media_ffi.draw_liquid_glass_panel(
+            surf, mx, my, mw, mh, 32.0, 26,
+            media_ffi.rgba(0.06, 0.09, 0.18, 0.56 * exit_a),
+            0.52 * exit_a,
+            0.22 * exit_a
+        )
+
+        // Window chrome header bar + macOS traffic lights
+        media_ffi.draw_line(surf, mx + 24.0, my + 68.0, mx + mw - 24.0, my + 68.0, 1.2, media_ffi.rgba(1.0, 1.0, 1.0, 0.14 * exit_a))
+        media_ffi.fill_circle(surf, mx + 44.0, my + 35.0, 7.5, media_ffi.rgba(255.0/255.0, 95.0/255.0, 86.0/255.0, exit_a))
+        media_ffi.fill_circle(surf, mx + 70.0, my + 35.0, 7.5, media_ffi.rgba(255.0/255.0, 189.0/255.0, 46.0/255.0, exit_a))
+        media_ffi.fill_circle(surf, mx + 96.0, my + 35.0, 7.5, media_ffi.rgba(39.0/255.0, 201.0/255.0, 63.0/255.0, exit_a))
+        media_ffi.draw_text_centered(surf, sc.window_title, "@mono 16", w * 0.5, my + 35.0, 700.0, media_ffi.rgba(silver.r, silver.g, silver.b, 0.85 * exit_a), 1.0, 0.0)
+
+        // Code block inside upper pane
+        media_ffi.fill_rect(surf, mx + 48.0, my + 104.0, mw - 96.0, 152.0, 20.0, media_ffi.rgba(0.02, 0.04, 0.09, 0.55 * exit_a))
+        media_ffi.draw_text(surf, sc.code_line_1, "@mono 24", mx + 82.0, my + 136.0, mw - 164.0, 0, media_ffi.rgba(cyan.r, cyan.g, cyan.b, exit_a), 0.5, 0.0)
+        media_ffi.draw_text(surf, sc.code_line_2, "@mono 24", mx + 82.0, my + 188.0, mw - 164.0, 0, media_ffi.rgba(white.r, white.g, white.b, 0.92 * exit_a), 0.5, 0.0)
+
+        // Live animated GPU/CPU render waveform bars in lower pane
+        let bi: i32 = 0
+        let bar_x0 = mx + 64.0
+        let bar_base_y = my + mh - 72.0
+        while bi < 28 {
+            let phase = bi.to_f64() * 0.35 - lt * 5.0
+            let bh = 55.0 + 165.0 * (0.5 + 0.5 * sin_f64(phase) * cos_f64(bi.to_f64() * 0.22 + lt * 2.1))
+            let bx = bar_x0 + bi.to_f64() * 45.0
+            let col = if bi % 2 == 0 {
+                media_ffi.rgba(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.85 * exit_a)
+            } else {
+                media_ffi.rgba(167.0/255.0, 139.0/255.0, 250.0/255.0, 0.85 * exit_a)
+            }
+            media_ffi.fill_rect(surf, bx, bar_base_y - bh, 26.0, bh, 13.0, col)
+            bi = bi + 1
+        }
+    } else if t_s < 8.2 {
+        // ============================================================
+        // BEAT 3: 2-COLUMN FROSTED GLASS METRIC SHOWCASE (ZERO 3-CARD SLOP)
+        // ============================================================
+        let lt = t_s - 6.2
+        let p = spring_eval(lt, 210.0, 16.0)
+        let pc = clamp_f64(p, 0.0, 1.03)
+        let exit_a = 1.0 - smoothstep(7.85, 8.18, t_s)
+        let spread = lerp(60.0, 0.0, pc)
+
+        let cw = 640.0
+        let ch = 360.0
+        let cy_box = (h - ch) * 0.5
+        let x1 = w * 0.5 - cw - 36.0 - spread
+        let x2 = w * 0.5 + 36.0 + spread
+
+        media_ffi.draw_liquid_glass_panel(surf, x1, cy_box, cw, ch, 34.0, 26, media_ffi.rgba(1.0, 1.0, 1.0, 0.11 * exit_a), 0.52 * exit_a, 0.24 * exit_a)
+        media_ffi.draw_text_centered(surf, sc.metric_1_val, "@display 96", x1 + cw * 0.5, cy_box + 142.0, cw - 48.0, media_ffi.rgba(cyan.r, cyan.g, cyan.b, exit_a), -3.0, 0.15)
+        media_ffi.draw_text_centered(surf, sc.metric_1_label, "@mono 20", x1 + cw * 0.5, cy_box + 268.0, cw - 48.0, media_ffi.rgba(white.r, white.g, white.b, 0.90 * exit_a), 2.5, 0.0)
+
+        media_ffi.draw_liquid_glass_panel(surf, x2, cy_box, cw, ch, 34.0, 26, media_ffi.rgba(1.0, 1.0, 1.0, 0.11 * exit_a), 0.52 * exit_a, 0.24 * exit_a)
+        media_ffi.draw_text_centered(surf, sc.metric_2_val, "@display 96", x2 + cw * 0.5, cy_box + 142.0, cw - 48.0, media_ffi.rgba(white.r, white.g, white.b, exit_a), -3.0, 0.15)
+        media_ffi.draw_text_centered(surf, sc.metric_2_label, "@mono 20", x2 + cw * 0.5, cy_box + 268.0, cw - 48.0, media_ffi.rgba(silver.r, silver.g, silver.b, 0.92 * exit_a), 2.5, 0.0)
+    } else {
+        // ============================================================
+        // BEAT 4: LIQUID GLASS STUDIO CTA OUTRO
+        // ============================================================
+        let lt = t_s - 8.2
+        let p = ease_out_cubic(clamp_f64(lt / 0.45, 0.0, 1.0))
+
+        let bsz = fit_font_size(sc.brand, 144, 10, 72)
+        media_ffi.draw_text_centered(surf, sc.brand, "@display ${bsz}", w * 0.5, h * 0.5 - 92.0 + lerp(32.0, 0.0, p), w - 180.0, media_ffi.rgba(white.r, white.g, white.b, p), -4.0, 0.22)
+
+        let bw = 420.0
+        let bh = 86.0
+        media_ffi.draw_liquid_glass_panel(surf, w * 0.5 - bw * 0.5, h * 0.5 + 32.0, bw, bh, 43.0, 22, media_ffi.rgba(56.0/255.0, 189.0/255.0, 248.0/255.0, 0.28 * p), 0.72 * p, 0.30 * p)
+        media_ffi.draw_text_centered(surf, sc.cta_text, "@grotesk 26", w * 0.5, h * 0.5 + 75.0, bw - 40.0, media_ffi.rgba(white.r, white.g, white.b, p), 3.0, 0.0)
+        media_ffi.draw_text_centered(surf, sc.cta_url, "@mono 20", w * 0.5, h * 0.5 + 168.0, 420.0, media_ffi.rgba(silver.r, silver.g, silver.b, 0.82 * p), 2.5, 0.0)
+    }
+}
+
+pub fn render_liquid_glass_mp4(sc: LiquidGlassScene, out_path: str) -> (RenderStats, SlopAuditReport) needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    let audit = audit_scene_anti_slop("liquid_glass_16x9", 4, 6, true, false, sc.headline, 0.0)
+    let t0 = media_ffi.wall_time_ms()
+    let surf = media_ffi.create_surface(sc.width, sc.height, 1)?
+    let enc = media_ffi.open_encoder(out_path, sc.width, sc.height, sc.fps, 8000, true)?
+
+    let total_frames = (sc.duration_s * sc.fps.to_f64()).to_i32()
+    let f: i32 = 0
+    while f < total_frames {
+        let t_s = f.to_f64() / sc.fps.to_f64()
+        draw_liquid_glass_frame(surf, sc, t_s)
+        draw_video_fade_overlay(surf, sc.width.to_f64(), sc.height.to_f64(), t_s, sc.duration_s, 0.45, 0.70)
+        media_ffi.write_video_frame(enc, surf)?
+        f = f + 1
+    }
+
+    let abuf = create_audio_buffer(sc.duration_s)
+    mix_editorial_short_bed(mut abuf, 0.65)
+    mix_whoosh(mut abuf, 2.90, 0.30, 0.26)
+    mix_sub_hit(mut abuf, 3.02, 115.0, 0.60, 0.45)
+    mix_whoosh(mut abuf, 6.10, 0.28, 0.25)
+    mix_sub_hit(mut abuf, 8.20, 128.0, 0.70, 0.52)
+    let rms = master_normalize_lufs(mut abuf, 0.15)
+    media_ffi.write_audio_frames(enc, abuf.samples.view_of())?
+
+    media_ffi.close_encoder(enc)?
+    media_ffi.destroy_surface(surf)
+    let elapsed = media_ffi.wall_time_ms() - t0
+    let st = RenderStats {
+        output_path: out_path.clone(), width: sc.width, height: sc.height, fps: sc.fps,
+        total_frames, duration_s: sc.duration_s, render_ms: elapsed, audio_rms: rms,
+    }
+    (st, audit)
+}

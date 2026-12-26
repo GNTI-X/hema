@@ -1,0 +1,82 @@
+namespace core
+
+@derive(std.Json)
+pub struct SlopAuditReport {
+    pub template_name: str
+    pub score: i32
+    pub passed: bool
+    pub warnings: Vec<str>
+}
+
+pub fn check_cliche_copy(text: str) -> bool {
+    if text.contains("Revolutionize") || text.contains("revolutionize") { return true }
+    if text.contains("Unleash") || text.contains("unleash") { return true }
+    if text.contains("Supercharge") || text.contains("supercharge") { return true }
+    if text.contains("Game-Changer") || text.contains("game-changer") { return true }
+    if text.contains("Seamless") || text.contains("seamless") { return true }
+    if text.contains("Next-Gen") || text.contains("next-gen") { return true }
+    if text.contains("Elevate your") || text.contains("elevate your") { return true }
+    false
+}
+
+// Built-in Anti-AI-Slop Quality Critic Gate: runs automatically before/during every Hema render
+pub fn audit_scene_anti_slop(
+    template_name: str,
+    palette_flips: i32,
+    kinetic_primitives: i32,
+    has_editorial_contrast: bool,
+    is_static_three_card_grid: bool,
+    headline_copy: str,
+    doodle_target_rms: f64
+) -> SlopAuditReport {
+    let score: i32 = 100
+    let warnings: Vec<str> = Vec.new()
+
+    if is_static_three_card_grid {
+        score = score - 35
+        warnings.push("AI_SLOP_LAYOUT: Detected generic 3-card SaaS slide grid. Replace with kinetic typography beats, bounding-box callouts, or 3D wireframe motion.")
+    }
+    if palette_flips < 2 {
+        score = score - 20
+        warnings.push("LOW_VISUAL_CONTRAST: Fewer than 2 full-canvas palette/beat flips. Add beat-synced Carbon/Cobalt/Ivory/Vermilion contrast snaps.")
+    }
+    if kinetic_primitives < 3 {
+        score = score - 20
+        warnings.push("LOW_MOTION_VARIETY: Fewer than 3 distinct kinetic motion primitives (squash-stretch, 3D mesh, ticker wall, ring text, cursor/ribbon).")
+    }
+    if !has_editorial_contrast {
+        score = score - 15
+        warnings.push("FLAT_TYPOGRAPHY: Missing editorial typographic contrast (mix Grotesque Sans + Bold Italic Serif, outlined type, or Swiss HUD telemetry).")
+    }
+    if check_cliche_copy(headline_copy) {
+        score = score - 15
+        warnings.push("AI_CLICHE_COPY: Detected generic AI marketing phrasing (e.g., Revolutionize/Unleash/Seamless/Next-Gen). Use sharp, concrete copy.")
+    }
+    if doodle_target_rms > 0.08 {
+        score = score - 15
+        warnings.push("AUDIO_TOO_LOUD: Whiteboard pencil/marker audio RMS exceeds 0.08. Lower target_rms to <= 0.055 for subtle natural foley.")
+    }
+
+    if score < 0 {
+        score = 0
+    }
+
+    SlopAuditReport {
+        template_name: template_name.clone(),
+        score,
+        passed: score >= 80,
+        warnings,
+    }
+}
+
+pub fn format_slop_audit(rep: SlopAuditReport) -> str {
+    let status = if rep.passed { "PASS" } else { "AI_SLOP_WARNING" }
+    let out = "[hema-critic] ${rep.template_name}: ${status} (score=${rep.score}/100, warnings=${rep.warnings.len()})\n"
+    let i: u64 = 0
+    while i < rep.warnings.len() {
+        let w = rep.warnings[i]
+        out = "${out}  - ${w}\n"
+        i = i + 1
+    }
+    out
+}

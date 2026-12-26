@@ -1,0 +1,25 @@
+{
+  "brand": "HEMA LIVE DESK",
+  "category_tag": "BREAKING NEWS",
+  "headline": "Native Video Engine Cuts AI News Render Times by 18x",
+  "subhead": "Zero-Chromium Blood pipeline delivers broadcast 1080p60 MP4s in seconds on standard VPS hardware",
+  "bullet_1": "Reusable slot templates let AI desks publish breaking stories from 15-line JSON payloads",
+  "bullet_2": "One-line semantic #id overrides move headlines, logos, and lower-thirds instantly",
+  "bullet_3": "Pre-baked static studio layers eliminate redundant frame rasterization",
+  "ticker_text": "LIVE: HEMA 0.1 BENCHMARK HITS 1080P60 IN SECONDS  |  ZERO CHROMIUM RAM OVERHEAD  |  FULL 48 KHZ PROCEDURAL AUDIO SYNC  |  HYPERFRAMES & REMOTION IMPORTER LIVE",
+  "source_credit": "SOURCE: HEMA BROADCAST BENCHMARK LAB",
+  "accent_hex": "#E11D48",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration_s": 6.5,
+  "supersample": 1,
+  "overrides": {
+    "logo_dx": 0.0,
+    "logo_dy": 0.0,
+    "headline_dy": 0.0,
+    "headline_size": 44,
+    "lower_third_dy": 0.0,
+    "hide_ticker": false
+  }
+}

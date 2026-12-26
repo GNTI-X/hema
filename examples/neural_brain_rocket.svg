@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 500">
+  <!-- Left organic brain hemisphere (smooth cubic Bezier lobes) -->
+  <path d="M 295 80 C 230 65, 165 95, 155 150 C 115 160, 100 215, 125 255 C 102 295, 125 355, 175 365 C 195 405, 255 415, 295 385 Z" />
+  <!-- Right organic brain hemisphere (smooth cubic Bezier lobes) -->
+  <path d="M 305 80 C 370 65, 435 95, 445 150 C 485 160, 500 215, 475 255 C 498 295, 475 355, 425 365 C 405 405, 345 415, 305 385 Z" />
+  <!-- Interior organic neural sulci folds (cubic & quad curves) -->
+  <path d="M 210 145 C 245 135, 265 165, 240 195 C 215 220, 175 215, 165 245" />
+  <path d="M 390 145 C 355 135, 335 165, 360 195 C 385 220, 425 215, 435 245" />
+  <path d="M 185 305 Q 230 275, 265 315 Q 245 355, 210 345" />
+  <path d="M 415 305 Q 370 275, 335 315 Q 355 355, 390 345" />
+  <!-- Sweeping orbital energy ring around the brain -->
+  <path d="M 65 295 C 45 210, 190 115, 345 130 C 490 145, 565 230, 535 305 C 505 380, 355 435, 215 410 C 125 395, 78 350, 65 295" />
+  <!-- Flowing brainstem curve -->
+  <path d="M 285 395 C 282 435, 272 458, 258 478" />
+  <path d="M 315 395 C 318 435, 328 458, 342 478" />
+</svg>

@@ -1,0 +1,264 @@
+namespace core
+
+
+pub const PI: f64 = 3.14159265358979323846
+pub const TAU: f64 = 6.28318530717958647692
+pub const HALF_PI: f64 = 1.57079632679489661923
+
+pub fn abs_f64(x: f64) -> f64 {
+    if x < 0.0 { -x } else { x }
+}
+
+pub fn min_f64(a: f64, b: f64) -> f64 {
+    if a < b { a } else { b }
+}
+
+pub fn max_f64(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
+}
+
+pub fn clamp_f64(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo {
+        lo
+    } else if x > hi {
+        hi
+    } else {
+        x
+    }
+}
+
+pub fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+pub fn sqrt_f64(x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0
+    }
+    let g = if x > 1.0 { x * 0.5 } else { 1.0 }
+    let i: i32 = 0
+    while i < 16 {
+        g = 0.5 * (g + x / g)
+        i = i + 1
+    }
+    g
+}
+
+pub fn hypot_f64(dx: f64, dy: f64) -> f64 {
+    sqrt_f64(dx * dx + dy * dy)
+}
+
+pub fn sin_f64(x: f64) -> f64 {
+    // Range reduce to [-PI, PI]
+    let k = (x / TAU).to_i64().to_f64()
+    let r = x - k * TAU
+    if r > PI {
+        r = r - TAU
+    } else if r < -PI {
+        r = r + TAU
+    }
+    // Fold to [-HALF_PI, HALF_PI]
+    if r > HALF_PI {
+        r = PI - r
+    } else if r < -HALF_PI {
+        r = -PI - r
+    }
+    let x2 = r * r
+    let term = r
+    let sum = r
+    term = -term * x2 / 6.0
+    sum = sum + term
+    term = -term * x2 / 20.0
+    sum = sum + term
+    term = -term * x2 / 42.0
+    sum = sum + term
+    term = -term * x2 / 72.0
+    sum = sum + term
+    term = -term * x2 / 110.0
+    sum = sum + term
+    sum
+}
+
+pub fn cos_f64(x: f64) -> f64 {
+    sin_f64(x + HALF_PI)
+}
+
+pub fn exp_f64(x: f64) -> f64 {
+    let xc = clamp_f64(x, -40.0, 40.0)
+    // Scale by 2^n so |z| <= 0.5
+    let n: i32 = 0
+    let z = xc
+    while abs_f64(z) > 0.5 {
+        z = z * 0.5
+        n = n + 1
+    }
+    let sum = 1.0
+    let term = 1.0
+    let k: i32 = 1
+    while k <= 12 {
+        term = term * z / k.to_f64()
+        sum = sum + term
+        k = k + 1
+    }
+    let i: i32 = 0
+    while i < n {
+        sum = sum * sum
+        i = i + 1
+    }
+    sum
+}
+
+pub fn atan_f64(z: f64) -> f64 {
+    let az = abs_f64(z)
+    if az > 1.0 {
+        let res = HALF_PI - atan_f64(1.0 / az)
+        return if z < 0.0 { -res } else { res }
+    }
+    // Fast accurate rational approximation on [-1, 1]
+    let z2 = z * z
+    z * (0.9998660 + z2 * (-0.3302995 + z2 * (0.1801410 + z2 * (-0.0851330 + z2 * 0.0208351))))
+}
+
+pub fn atan2_f64(y: f64, x: f64) -> f64 {
+    if x > 0.0 {
+        atan_f64(y / x)
+    } else if x < 0.0 && y >= 0.0 {
+        atan_f64(y / x) + PI
+    } else if x < 0.0 && y < 0.0 {
+        atan_f64(y / x) - PI
+    } else if y > 0.0 {
+        HALF_PI
+    } else if y < 0.0 {
+        -HALF_PI
+    } else {
+        0.0
+    }
+}
+
+pub fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
+    if abs_f64(edge1 - edge0) < 0.000001 {
+        return if x >= edge1 { 1.0 } else { 0.0 }
+    }
+    let t = clamp_f64((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub fn ease_out_cubic(t: f64) -> f64 {
+    let u = 1.0 - clamp_f64(t, 0.0, 1.0)
+    1.0 - u * u * u
+}
+
+pub fn ease_in_out_cubic(t: f64) -> f64 {
+    let c = clamp_f64(t, 0.0, 1.0)
+    if c < 0.5 {
+        4.0 * c * c * c
+    } else {
+        let u = -2.0 * c + 2.0
+        1.0 - (u * u * u) * 0.5
+    }
+}
+
+pub fn ease_out_expo(t: f64) -> f64 {
+    let c = clamp_f64(t, 0.0, 1.0)
+    if c >= 1.0 {
+        1.0
+    } else {
+        1.0 - exp_f64(-6.93147 * c)
+    }
+}
+
+pub fn ease_out_back(t: f64) -> f64 {
+    let c = clamp_f64(t, 0.0, 1.0)
+    let c1 = 1.70158
+    let c3 = c1 + 1.0
+    let u = c - 1.0
+    1.0 + c3 * u * u * u + c1 * u * u
+}
+
+// Analytical damped spring evaluation: returns value approaching 1.0 from 0.0
+pub fn spring_eval(t_s: f64, stiffness: f64, damping: f64) -> f64 {
+    if t_s <= 0.0 {
+        return 0.0
+    }
+    let w0 = sqrt_f64(max_f64(stiffness, 1.0))
+    let zeta = damping / (2.0 * w0)
+    if zeta >= 1.0 {
+        let e = exp_f64(-w0 * t_s)
+        1.0 - e * (1.0 + w0 * t_s)
+    } else {
+        let wd = w0 * sqrt_f64(1.0 - zeta * zeta)
+        let e = exp_f64(-zeta * w0 * t_s)
+        1.0 - e * (cos_f64(wd * t_s) + (zeta * w0 / wd) * sin_f64(wd * t_s))
+    }
+}
+
+pub fn stagger_progress(t_s: f64, index: i32, start_s: f64, stagger_s: f64, dur_s: f64) -> f64 {
+    let local = t_s - (start_s + index.to_f64() * stagger_s)
+    if dur_s <= 0.0001 {
+        return if local >= 0.0 { 1.0 } else { 0.0 }
+    }
+    clamp_f64(local / dur_s, 0.0, 1.0)
+}
+
+// Game Feel / Juice primitives
+pub fn screen_shake_x(t_s: f64, hit_t: f64, amplitude: f64, decay: f64) -> f64 {
+    let dt = t_s - hit_t
+    if dt < 0.0 || dt > 1.2 {
+        return 0.0
+    }
+    amplitude * exp_f64(-decay * dt) * sin_f64(dt * 95.0)
+}
+
+pub fn screen_shake_y(t_s: f64, hit_t: f64, amplitude: f64, decay: f64) -> f64 {
+    let dt = t_s - hit_t
+    if dt < 0.0 || dt > 1.2 {
+        return 0.0
+    }
+    amplitude * exp_f64(-decay * dt) * cos_f64(dt * 112.0)
+}
+
+// Named Camera Directive evaluator
+pub struct CameraTransform {
+    pub zoom: f64
+    pub pan_x: f64
+    pub pan_y: f64
+}
+
+pub fn eval_camera_directive(directive: str, t_s: f64, dur_s: f64) -> CameraTransform {
+    let p = ease_in_out_cubic(if dur_s > 0.001 { t_s / dur_s } else { 0.0 })
+    if directive.contains("dolly in") {
+        CameraTransform { zoom: lerp(1.0, 1.08, p), pan_x: 0.0, pan_y: 0.0 }
+    } else if directive.contains("dolly out") {
+        CameraTransform { zoom: lerp(1.08, 1.0, p), pan_x: 0.0, pan_y: 0.0 }
+    } else if directive.contains("pan left") {
+        CameraTransform { zoom: 1.04, pan_x: lerp(24.0, -24.0, p), pan_y: 0.0 }
+    } else if directive.contains("pan right") {
+        CameraTransform { zoom: 1.04, pan_x: lerp(-24.0, 24.0, p), pan_y: 0.0 }
+    } else {
+        CameraTransform { zoom: 1.0, pan_x: 0.0, pan_y: 0.0 }
+    }
+}
+
+fn hex_nibble(b: u8) -> i32 {
+    if b >= 48u8 && b <= 57u8 {
+        (b - 48u8).to_i32()
+    } else if b >= 65u8 && b <= 70u8 {
+        (b - 55u8).to_i32()
+    } else if b >= 97u8 && b <= 102u8 {
+        (b - 87u8).to_i32()
+    } else {
+        0
+    }
+}
+
+pub fn parse_hex_color(hex: str, alpha: f64) -> media_ffi.Color {
+    let s = hex.trim()
+    let off: u64 = if s.starts_with("#") { 1 } else { 0 }
+    if s.len() < off + 6 {
+        return media_ffi.rgb_u8(225, 29, 72, alpha)
+    }
+    let r = hex_nibble(s.byte(off)) * 16 + hex_nibble(s.byte(off + 1))
+    let g = hex_nibble(s.byte(off + 2)) * 16 + hex_nibble(s.byte(off + 3))
+    let b = hex_nibble(s.byte(off + 4)) * 16 + hex_nibble(s.byte(off + 5))
+    media_ffi.rgb_u8(r, g, b, alpha)
+}

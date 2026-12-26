@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to **Hema** are documented in this file.
+
+## [3.3.0] - 2026-12-26
+### Added
+- **10-Transition Broadcast Library (`hema_broadcast_presets.c`):** Offscreen double-buffered Cairo transitions selectable per scene (`crossfade`, `dip_to_black`, `dip_to_white`, `slide_left`, `slide_right`, `slide_up`, `wipe_left`, `wipe_diagonal`, `iris_zoom`, `luma_curtain`).
+- **Open-Source Packaging:** Added `npm/` CLI wrapper (`@hema-studio/hema` with `hema init-skills`), `scripts/install.sh`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, GitHub Actions CI, and issue/PR templates.
+### Changed
+- **Monotonic Slow-Drift Ken Burns:** Enforced forward-only zoom (`z1 >= z0`, capped `<= 0.065` drift) so still photographs never reverse or bounce back.
+- **Portable Asset Paths:** Replaced all local sandbox paths in `recipes.blood` and demo JSONs with clean relative paths.
+
+## [3.2.0] - 2026-12-26
+### Added
+- **Native MIT/BSD MP4/H.264 Moving Video Background Reader (`hema_video_reader.c`):** Pure-C99 ISO-BMFF demuxer + Cisco `libopenh264` BSD decoder + BT.709 YUV420p-to-Cairo converter supporting `trim_in`/`trim_out`, keyframe-aware seeking, looping, and `1920x1080` cover-mode fitting under live Apple Liquid Glass blur.
+
+## [3.1.0] - 2026-12-26
+### Added
+- **Complete 6-Preset Broadcast Suite:** Added `news_hybrid` Apple Liquid Glass breaking ticker with automatic lower-third lift, `comparative_matrix_3col` and `donut_kpis` editorial boards, `discovery_doc` 4-diagram scale cards, `academy_lecture_v3` (all 5 flat-matte spreads + live 16-bar FFT waveform + 300Hz-3400Hz vocal-band pause auto-sync), `ident_promo` Obsidian Africa flight arcs, and `music_video` (5-zone real-time lyrics + mirrored FFT equalizer bars).
+
+## [3.0.0] - 2026-12-26
+### Added
+- **HEMA Broadcast & News Engine (`hema_broadcast.c`):** One-shot `./dist/hema news --job <render_job.json>` pipeline with true 3-pass Gaussian backdrop-blur Apple Liquid Glass, pure-vector Pango glyph outlines, offline 51-territory Natural Earth Africa vector map, Warm Stone data boards, `-14/-16 LUFS` mastering, companion 1080p poster, `2x3` QA contact sheet, and `probe_report.json`.
+
+## [2.2.0] - 2026-12-26
+### Fixed
+- Replaced unconstrained 2-bone IK in `hema_characters.c` with **Anatomical Forward Kinematics (FK)**, smooth round-joined limbs, and anatomically mirrored hands.

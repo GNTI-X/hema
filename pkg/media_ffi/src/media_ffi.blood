@@ -1,0 +1,891 @@
+namespace media_ffi
+
+@derive(Copy, Eq, Show)
+pub enum MediaError {
+    SurfaceCreateFailed,
+    EncoderOpenFailed,
+    RenderFailed,
+    EncodeFailed,
+    PngFailed,
+}
+
+pub extern service NativeMedia {
+    fn wall_time_ms() -> u64 = "hema_wall_time_ms"
+
+    fn surface_create(width: i32, height: i32, supersample: i32) -> i32 = "hema_surface_create"
+    fn surface_destroy(handle: i32) -> i32 = "hema_surface_destroy"
+    fn surface_clear(handle: i32, r: f64, g: f64, b: f64, a: f64) -> i32 = "hema_surface_clear"
+    fn surface_blit(dst: i32, src: i32, x: f64, y: f64, alpha: f64) -> i32 = "hema_surface_blit"
+    fn surface_save_png(handle: i32, path: [u8]) -> i32 = "hema_surface_save_png"
+    fn surface_encode_png_mem(handle: i32, mut out_buf: [u8]) -> i64 = "hema_surface_encode_png_mem"
+
+    fn save(handle: i32) -> i32 = "hema_save"
+    fn restore(handle: i32) -> i32 = "hema_restore"
+    fn translate(handle: i32, x: f64, y: f64) -> i32 = "hema_translate"
+    fn rotate(handle: i32, radians: f64) -> i32 = "hema_rotate"
+    fn scale(handle: i32, sx: f64, sy: f64) -> i32 = "hema_scale"
+    fn clip_rect(handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64) -> i32 = "hema_clip_rect"
+
+    fn fill_rect(
+        handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_fill_rect"
+
+    fn stroke_rect(
+        handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+        line_w: f64, r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_stroke_rect"
+
+    fn draw_dashed_rect(
+        handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+        line_w: f64, dash_len: f64, gap_len: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_dashed_rect"
+
+    fn fill_linear_gradient(
+        handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+        x0: f64, y0: f64, x1: f64, y1: f64,
+        r0: f64, g0: f64, b0: f64, a0: f64,
+        r1: f64, g1: f64, b1: f64, a1: f64
+    ) -> i32 = "hema_fill_linear_gradient"
+
+    fn fill_radial_glow(
+        handle: i32, cx: f64, cy: f64, r_in: f64, r_out: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_fill_radial_glow"
+
+    fn fill_circle(
+        handle: i32, cx: f64, cy: f64, radius: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_fill_circle"
+
+    fn draw_line(
+        handle: i32, x0: f64, y0: f64, x1: f64, y1: f64, line_w: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_line"
+
+    fn draw_grid(
+        handle: i32, spacing: f64, line_w: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_grid"
+
+    fn draw_dot_grid(
+        handle: i32, spacing: f64, dot_r: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_dot_grid"
+
+    fn draw_window_shadow(handle: i32, t_s: f64) -> i32 = "hema_draw_window_shadow"
+
+    fn draw_sparkle(
+        handle: i32, cx: f64, cy: f64, radius: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_sparkle"
+
+    fn draw_cursor(
+        handle: i32, x: f64, y: f64, scale: f64, click_pulse: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_cursor"
+
+    fn draw_curved_ribbon(
+        handle: i32,
+        x0: f64, y0: f64, cx1: f64, cy1: f64,
+        cx2: f64, cy2: f64, x1: f64, y1: f64,
+        width: f64, progress: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_curved_ribbon"
+
+    fn draw_text(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        x: f64, y: f64, max_w: f64, align: i32,
+        r: f64, g: f64, b: f64, a: f64,
+        tracking_px: f64, shadow_alpha: f64
+    ) -> i32 = "hema_draw_text"
+
+    fn draw_text_outlined(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        x: f64, y: f64, max_w: f64, align: i32,
+        stroke_w: f64, r: f64, g: f64, b: f64, a: f64,
+        tracking_px: f64
+    ) -> i32 = "hema_draw_text_outlined"
+
+    fn draw_ring_text(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        cx: f64, cy: f64, radius: f64, start_ang: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_ring_text"
+
+    fn register_font_dir(path: [u8]) -> i32 = "hema_register_font_dir"
+
+    fn draw_text_centered(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        cx: f64, cy: f64, max_w: f64,
+        r: f64, g: f64, b: f64, a: f64,
+        tracking_px: f64, shadow_alpha: f64
+    ) -> i32 = "hema_draw_text_centered"
+
+    fn measure_text(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        max_w: f64,
+        @ptr mut out_wh2: [f64]
+    ) -> i32 = "hema_measure_text"
+
+    fn measure_text_extents(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        max_w: f64,
+        tracking_px: f64,
+        @ptr mut out_xywh4: [f64]
+    ) -> i32 = "hema_measure_text_extents"
+
+    fn draw_svg_file(
+        handle: i32, path: [u8],
+        x: f64, y: f64, w: f64, h: f64, alpha: f64
+    ) -> i32 = "hema_draw_svg_file"
+
+    fn load_png(path: [u8]) -> i32 = "hema_load_png"
+
+    fn draw_doodle_hand_png(
+        handle: i32, sprite_id: i32,
+        nib_x: f64, nib_y: f64,
+        hotspot_x: f64, hotspot_y: f64,
+        angle_rad: f64, lift_progress: f64, hand_scale: f64
+    ) -> i32 = "hema_draw_doodle_hand_png"
+
+    fn draw_doodle_polyline(
+        handle: i32,
+        @ptr pts_xy: [f64], n_pts: u64,
+        stroke_w: f64, r: f64, g: f64, b: f64, a: f64,
+        max_arc_len: f64
+    ) -> i32 = "hema_draw_doodle_polyline"
+
+    fn draw_doodle_hand(
+        handle: i32,
+        nib_x: f64, nib_y: f64,
+        angle_rad: f64, lift_progress: f64,
+        tool_type: i32, is_eraser: i32
+    ) -> i32 = "hema_draw_doodle_hand"
+
+    fn draw_bayer_retro(handle: i32, time_s: f64, mode: i32) -> i32 = "hema_draw_bayer_retro"
+
+    fn encoder_open(
+        path: [u8], out_w: i32, out_h: i32, fps: i32,
+        bitrate_kbps: i32, enable_audio: i32
+    ) -> i32 = "hema_encoder_open"
+
+    fn encoder_write_surface(enc_handle: i32, surface_handle: i32) -> i32 = "hema_encoder_write_surface"
+
+    fn encoder_write_audio_f32(
+        enc_handle: i32,
+        @ptr interleaved_lr: [f32],
+        num_frames: u64
+    ) -> i32 = "hema_encoder_write_audio_f32"
+
+    fn encoder_close(enc_handle: i32) -> i32 = "hema_encoder_close"
+
+    fn encoder_set_threads(n: i32) -> i32 = "hema_encoder_set_threads"
+
+    fn draw_mesh_gradient(
+        handle: i32, t_s: f64,
+        bg_r: f64, bg_g: f64, bg_b: f64,
+        c1_r: f64, c1_g: f64, c1_b: f64,
+        c2_r: f64, c2_g: f64, c2_b: f64,
+        c3_r: f64, c3_g: f64, c3_b: f64
+    ) -> i32 = "hema_draw_mesh_gradient"
+
+    fn draw_liquid_glass_panel(
+        handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+        blur_px: i32, tint_r: f64, tint_g: f64, tint_b: f64, tint_a: f64,
+        border_a: f64, sheen_a: f64
+    ) -> i32 = "hema_draw_liquid_glass_panel"
+
+    fn draw_doodle_hand_png_ex(
+        handle: i32, sprite_id: i32,
+        nib_x: f64, nib_y: f64,
+        hotspot_x: f64, hotspot_y: f64,
+        angle_rad: f64, lift_progress: f64, hand_scale: f64,
+        flip_x: i32
+    ) -> i32 = "hema_draw_doodle_hand_png_ex"
+
+    fn video_open(path: [u8]) -> i32 = "hema_video_open"
+
+    fn video_draw_frame(
+        surf_handle: i32, vid_handle: i32, time_s: f64,
+        x: f64, y: f64, w: f64, h: f64, radius: f64, alpha: f64
+    ) -> i32 = "hema_video_draw_frame"
+
+    fn video_close(vid_handle: i32) -> i32 = "hema_video_close"
+
+    fn raster_open(
+        path: [u8],
+        dst_x: f64, dst_y: f64, dst_w: f64, dst_h: f64,
+        max_strokes: i32
+    ) -> i32 = "hema_raster_open"
+
+    fn raster_stroke_count(handle: i32) -> i32 = "hema_raster_stroke_count"
+
+    fn raster_stroke_len(handle: i32, idx: i32) -> i32 = "hema_raster_stroke_len"
+
+    fn raster_stroke_pt_x(handle: i32, idx: i32, pt: i32) -> f64 = "hema_raster_stroke_pt_x"
+    fn raster_stroke_pt_y(handle: i32, idx: i32, pt: i32) -> f64 = "hema_raster_stroke_pt_y"
+
+    fn raster_draw_color_reveal(
+        surf_handle: i32, raster_handle: i32,
+        progress: f64, alpha: f64
+    ) -> i32 = "hema_raster_draw_color_reveal"
+
+    fn raster_draw_puppet(
+        surf_handle: i32, raster_handle: i32,
+        cx: f64, cy: f64, scale_x: f64, scale_y: f64,
+        angle_rad: f64, alpha: f64
+    ) -> i32 = "hema_raster_draw_puppet"
+
+    fn raster_close(handle: i32) -> i32 = "hema_raster_close"
+    fn audio_wav_rms_at(path: [u8], t_s: f64) -> f64 = "hema_audio_wav_rms_at"
+    fn draw_mesh_3d(
+        surf_handle: i32, kind_id: i32,
+        cx: f64, cy: f64, scale: f64,
+        yaw: f64, pitch: f64, roll: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_mesh_3d"
+    fn render_broadcast_job(path: [u8]) -> i32 = "hema_render_broadcast_job"
+    fn draw_studio_character(
+        surf_handle: i32, preset_id: i32, action_id: i32,
+        cx: f64, cy: f64, sc: f64,
+        t_s: f64, speech_rms: f64, alpha: f64
+    ) -> i32 = "hema_draw_studio_character"
+
+    fn audio_load(path: [u8], offset_s: f64, dur_s: f64) -> i32 = "hema_audio_load"
+    fn audio_get_bpm(handle: i32) -> f64 = "hema_audio_get_bpm"
+    fn audio_get_phase_s(handle: i32) -> f64 = "hema_audio_get_phase_s"
+    fn audio_get_rms(handle: i32) -> f64 = "hema_audio_get_rms"
+    fn audio_get_energy(handle: i32, t_s: f64) -> f64 = "hema_audio_get_energy"
+    fn audio_get_kick(handle: i32, t_s: f64) -> f64 = "hema_audio_get_kick"
+    fn audio_write_to_encoder(enc_handle: i32, audio_handle: i32, dur_s: f64) -> i32 = "hema_audio_write_to_encoder"
+    fn audio_write_mixed_to_encoder(enc_handle: i32, audio_handle: i32, foley_lr: [f32], wav_gain: f64, foley_gain: f64) -> i32 = "hema_audio_write_mixed_to_encoder"
+    fn audio_close(handle: i32) -> i32 = "hema_audio_close"
+    fn camera_begin(handle: i32, cam_x: f64, cam_y: f64, zoom: f64) -> i32 = "hema_camera_begin"
+    fn camera_end(handle: i32) -> i32 = "hema_camera_end"
+    fn draw_world_grid(handle: i32, cam_x: f64, cam_y: f64, zoom: f64, step: f64, line_w: f64, r: f64, g: f64, b: f64, a: f64) -> i32 = "hema_draw_world_grid"
+    fn draw_arc(
+        handle: i32,
+        cx: f64, cy: f64, radius: f64,
+        a0: f64, a1: f64, line_w: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_arc"
+    fn draw_morph_shape(
+        handle: i32,
+        cx: f64, cy: f64, radius: f64,
+        shape_t: f64, rot: f64,
+        r: f64, g: f64, b: f64, a: f64,
+        stroke_w: f64
+    ) -> i32 = "hema_draw_morph_shape"
+    fn draw_text_scaled(
+        handle: i32,
+        text: [u8],
+        font_desc: [u8],
+        cx: f64, cy: f64, sx: f64, sy: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_text_scaled"
+    fn load_image(path: [u8]) -> i32 = "hema_load_image"
+    fn draw_image_ex(
+        handle: i32, sprite_id: i32,
+        cx: f64, cy: f64, target_w: f64, target_h: f64,
+        angle_rad: f64, alpha: f64, corner_radius: f64, blend_mode: i32
+    ) -> i32 = "hema_draw_image_ex"
+    fn draw_image_radial_ring(
+        handle: i32, sprite_id: i32,
+        cx: f64, cy: f64, ring_radius: f64, count: i32,
+        item_size: f64, rot_offset: f64, alpha: f64, blend_mode: i32
+    ) -> i32 = "hema_draw_image_radial_ring"
+    fn fill_rect_grad(
+        handle: i32,
+        x: f64, y: f64, w: f64, h: f64, radius: f64,
+        x0: f64, y0: f64, r0: f64, g0: f64, b0: f64, a0: f64,
+        x1: f64, y1: f64, r1: f64, g1: f64, b1: f64, a1: f64
+    ) -> i32 = "hema_fill_rect_grad"
+    fn fill_optical_glow(
+        handle: i32,
+        cx: f64, cy: f64, r_inner: f64, r_outer: f64,
+        r: f64, g: f64, b: f64, a_inner: f64, a_outer: f64
+    ) -> i32 = "hema_fill_optical_glow"
+    fn draw_text_glow(
+        handle: i32, text: [u8], font_desc: [u8],
+        cx: f64, cy: f64, sx: f64, sy: f64,
+        r: f64, g: f64, b: f64, a: f64,
+        glow_radius: f64, glow_alpha: f64
+    ) -> i32 = "hema_draw_text_glow"
+    fn draw_starburst(
+        handle: i32, cx: f64, cy: f64,
+        outer_r: f64, inner_r: f64, rays: i32,
+        rot_rad: f64, spread_progress: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_draw_starburst"
+    fn fill_quad(
+        handle: i32,
+        x1: f64, y1: f64, x2: f64, y2: f64,
+        x3: f64, y3: f64, x4: f64, y4: f64,
+        r: f64, g: f64, b: f64, a: f64
+    ) -> i32 = "hema_fill_quad"
+}
+
+@derive(Copy, Eq, Show)
+pub struct Color {
+    pub r: f64
+    pub g: f64
+    pub b: f64
+    pub a: f64
+}
+
+pub fn rgba(r: f64, g: f64, b: f64, a: f64) -> Color {
+    Color { r, g, b, a }
+}
+
+pub fn rgb_u8(r: i32, g: i32, b: i32, a: f64) -> Color {
+    Color {
+        r: r.to_f64() / 255.0,
+        g: g.to_f64() / 255.0,
+        b: b.to_f64() / 255.0,
+        a,
+    }
+}
+
+pub fn wall_time_ms() -> u64 needs { NativeMedia } {
+    NativeMedia.wall_time_ms()
+}
+
+pub fn create_surface(width: i32, height: i32, supersample: i32) -> i32 needs { NativeMedia } fails { MediaError } {
+    let h = NativeMedia.surface_create(width, height, supersample)
+    if h < 0 {
+        fail .SurfaceCreateFailed
+    }
+    h
+}
+
+pub fn destroy_surface(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.surface_destroy(handle)
+}
+
+pub fn clear(handle: i32, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.surface_clear(handle, c.r, c.g, c.b, c.a)
+}
+
+pub fn blit(dst: i32, src: i32, x: f64, y: f64, alpha: f64) needs { NativeMedia } {
+    let _ = NativeMedia.surface_blit(dst, src, x, y, alpha)
+}
+
+pub fn save(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.save(handle)
+}
+
+pub fn restore(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.restore(handle)
+}
+
+pub fn translate(handle: i32, x: f64, y: f64) needs { NativeMedia } {
+    let _ = NativeMedia.translate(handle, x, y)
+}
+
+pub fn rotate(handle: i32, radians: f64) needs { NativeMedia } {
+    let _ = NativeMedia.rotate(handle, radians)
+}
+
+pub fn scale(handle: i32, sx: f64, sy: f64) needs { NativeMedia } {
+    let _ = NativeMedia.scale(handle, sx, sy)
+}
+
+pub fn clip_rect(handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64) needs { NativeMedia } {
+    let _ = NativeMedia.clip_rect(handle, x, y, w, h, radius)
+}
+
+pub fn fill_rect(handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.fill_rect(handle, x, y, w, h, radius, c.r, c.g, c.b, c.a)
+}
+
+pub fn stroke_rect(handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64, line_w: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.stroke_rect(handle, x, y, w, h, radius, line_w, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_dashed_rect(
+    handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+    line_w: f64, dash_len: f64, gap_len: f64, c: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_dashed_rect(handle, x, y, w, h, radius, line_w, dash_len, gap_len, c.r, c.g, c.b, c.a)
+}
+
+pub fn fill_linear_gradient(
+    handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+    x0: f64, y0: f64, x1: f64, y1: f64,
+    c0: Color, c1: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.fill_linear_gradient(
+        handle, x, y, w, h, radius,
+        x0, y0, x1, y1,
+        c0.r, c0.g, c0.b, c0.a,
+        c1.r, c1.g, c1.b, c1.a
+    )
+}
+
+pub fn fill_radial_glow(handle: i32, cx: f64, cy: f64, r_in: f64, r_out: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.fill_radial_glow(handle, cx, cy, r_in, r_out, c.r, c.g, c.b, c.a)
+}
+
+pub fn fill_circle(handle: i32, cx: f64, cy: f64, radius: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.fill_circle(handle, cx, cy, radius, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_line(handle: i32, x0: f64, y0: f64, x1: f64, y1: f64, line_w: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_line(handle, x0, y0, x1, y1, line_w, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_grid(handle: i32, spacing: f64, line_w: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_grid(handle, spacing, line_w, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_dot_grid(handle: i32, spacing: f64, dot_r: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_dot_grid(handle, spacing, dot_r, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_window_shadow(handle: i32, t_s: f64) needs { NativeMedia } {
+    let _ = NativeMedia.draw_window_shadow(handle, t_s)
+}
+
+pub fn draw_sparkle(handle: i32, cx: f64, cy: f64, radius: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_sparkle(handle, cx, cy, radius, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_cursor(handle: i32, x: f64, y: f64, scale: f64, click_pulse: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_cursor(handle, x, y, scale, click_pulse, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_curved_ribbon(
+    handle: i32,
+    x0: f64, y0: f64, cx1: f64, cy1: f64,
+    cx2: f64, cy2: f64, x1: f64, y1: f64,
+    width: f64, progress: f64, c: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_curved_ribbon(handle, x0, y0, cx1, cy1, cx2, cy2, x1, y1, width, progress, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_text(
+    handle: i32, text: str, font_desc: str,
+    x: f64, y: f64, max_w: f64, align: i32,
+    c: Color, tracking_px: f64, shadow_alpha: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_text(
+        handle, text, font_desc,
+        x, y, max_w, align,
+        c.r, c.g, c.b, c.a, tracking_px, shadow_alpha
+    )
+}
+
+pub fn draw_text_outlined(
+    handle: i32, text: str, font_desc: str,
+    x: f64, y: f64, max_w: f64, align: i32,
+    stroke_w: f64, c: Color, tracking_px: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_text_outlined(
+        handle, text, font_desc,
+        x, y, max_w, align,
+        stroke_w, c.r, c.g, c.b, c.a, tracking_px
+    )
+}
+
+pub fn draw_ring_text(
+    handle: i32, text: str, font_desc: str,
+    cx: f64, cy: f64, radius: f64, start_ang: f64, c: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_ring_text(
+        handle, text, font_desc,
+        cx, cy, radius, start_ang,
+        c.r, c.g, c.b, c.a
+    )
+}
+
+pub fn measure_text_width(handle: i32, text: str, font_desc: str, max_w: f64) -> f64 needs { NativeMedia } {
+    let wh: Vec<f64> = Vec.with_capacity(2)
+    wh.push(0.0)
+    wh.push(0.0)
+    let _ = NativeMedia.measure_text(handle, text, font_desc, max_w, mut wh.slice_mut(0, 2))
+    wh[0]
+}
+
+pub fn measure_text_height(handle: i32, text: str, font_desc: str, max_w: f64) -> f64 needs { NativeMedia } {
+    let wh: Vec<f64> = Vec.with_capacity(2)
+    wh.push(0.0)
+    wh.push(0.0)
+    let _ = NativeMedia.measure_text(handle, text, font_desc, max_w, mut wh.slice_mut(0, 2))
+    wh[1]
+}
+
+@derive(Copy, Show)
+pub struct TextBox {
+    pub ink_x: f64
+    pub ink_y: f64
+    pub ink_w: f64
+    pub ink_h: f64
+}
+
+pub fn register_font_dir(path: str) -> i32 needs { NativeMedia } {
+    NativeMedia.register_font_dir(path)
+}
+
+pub fn draw_text_centered(
+    handle: i32, text: str, font_desc: str,
+    cx: f64, cy: f64, max_w: f64,
+    c: Color, tracking_px: f64, shadow_alpha: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_text_centered(
+        handle, text, font_desc,
+        cx, cy, max_w,
+        c.r, c.g, c.b, c.a, tracking_px, shadow_alpha
+    )
+}
+
+pub fn measure_text_extents(
+    handle: i32, text: str, font_desc: str,
+    max_w: f64, tracking_px: f64
+) -> TextBox needs { NativeMedia } {
+    let b: Vec<f64> = Vec.with_capacity(4)
+    b.push(0.0)
+    b.push(0.0)
+    b.push(0.0)
+    b.push(0.0)
+    let _ = NativeMedia.measure_text_extents(handle, text, font_desc, max_w, tracking_px, mut b.slice_mut(0, 4))
+    TextBox { ink_x: b[0], ink_y: b[1], ink_w: b[2], ink_h: b[3] }
+}
+
+pub fn draw_svg_file(handle: i32, path: str, x: f64, y: f64, w: f64, h: f64, alpha: f64) needs { NativeMedia } {
+    let _ = NativeMedia.draw_svg_file(handle, path, x, y, w, h, alpha)
+}
+
+pub fn load_png(path: str) -> i32 needs { NativeMedia } {
+    NativeMedia.load_png(path)
+}
+
+pub fn draw_doodle_hand_png(
+    handle: i32, sprite_id: i32,
+    nib_x: f64, nib_y: f64,
+    hotspot_x: f64, hotspot_y: f64,
+    angle_rad: f64, lift_progress: f64, hand_scale: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_doodle_hand_png(handle, sprite_id, nib_x, nib_y, hotspot_x, hotspot_y, angle_rad, lift_progress, hand_scale)
+}
+
+pub fn draw_doodle_polyline(handle: i32, pts_xy: [f64], stroke_w: f64, c: Color, max_arc_len: f64) needs { NativeMedia } {
+    let n_pts = pts_xy.len() / 2
+    if n_pts >= 2 {
+        let _ = NativeMedia.draw_doodle_polyline(handle, pts_xy, n_pts, stroke_w, c.r, c.g, c.b, c.a, max_arc_len)
+    }
+}
+
+pub fn draw_doodle_hand(handle: i32, nib_x: f64, nib_y: f64, angle_rad: f64, lift_progress: f64, tool_type: i32, is_eraser: i32) needs { NativeMedia } {
+    let _ = NativeMedia.draw_doodle_hand(handle, nib_x, nib_y, angle_rad, lift_progress, tool_type, is_eraser)
+}
+
+pub fn draw_bayer_retro(handle: i32, time_s: f64, mode: i32) needs { NativeMedia } {
+    let _ = NativeMedia.draw_bayer_retro(handle, time_s, mode)
+}
+
+pub fn save_png(handle: i32, path: str) needs { NativeMedia } fails { MediaError } {
+    if NativeMedia.surface_save_png(handle, path) != 0 {
+        fail .PngFailed
+    }
+}
+
+pub fn encode_png_mem(handle: i32) -> Vec<u8> needs { NativeMedia } fails { MediaError } {
+    let cap: u64 = 4194304
+    let buf = std.bytes.Bytes.zeroed(cap)
+    let written = NativeMedia.surface_encode_png_mem(handle, mut buf.slice_mut(0, cap))
+    if written <= 0 {
+        fail .PngFailed
+    }
+    let w_u64 = written.to_u64()
+    let out = std.bytes.Bytes.with_capacity(w_u64)
+    out.push_bytes(buf.view_of()[0..w_u64])
+    out.into_vec()
+}
+
+pub fn open_encoder(path: str, out_w: i32, out_h: i32, fps: i32, bitrate_kbps: i32, enable_audio: bool) -> i32 needs { NativeMedia } fails { MediaError } {
+    let audio_flag = if enable_audio { 1 } else { 0 }
+    let h = NativeMedia.encoder_open(path, out_w, out_h, fps, bitrate_kbps, audio_flag)
+    if h < 0 {
+        fail .EncoderOpenFailed
+    }
+    h
+}
+
+pub fn write_video_frame(enc_handle: i32, surface_handle: i32) needs { NativeMedia } fails { MediaError } {
+    if NativeMedia.encoder_write_surface(enc_handle, surface_handle) != 0 {
+        fail .EncodeFailed
+    }
+}
+
+pub fn write_audio_frames(enc_handle: i32, interleaved_lr: [f32]) needs { NativeMedia } fails { MediaError } {
+    let n_frames = interleaved_lr.len() / 2
+    if n_frames > 0 {
+        if NativeMedia.encoder_write_audio_f32(enc_handle, interleaved_lr, n_frames) != 0 {
+            fail .EncodeFailed
+        }
+    }
+}
+
+pub fn close_encoder(enc_handle: i32) needs { NativeMedia } fails { MediaError } {
+    if NativeMedia.encoder_close(enc_handle) != 0 {
+        fail .EncodeFailed
+    }
+}
+
+pub fn set_encode_threads(n: i32) -> i32 needs { NativeMedia } {
+    NativeMedia.encoder_set_threads(n)
+}
+
+pub fn draw_mesh_gradient(
+    handle: i32, t_s: f64,
+    bg: Color, c1: Color, c2: Color, c3: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_mesh_gradient(
+        handle, t_s,
+        bg.r, bg.g, bg.b,
+        c1.r, c1.g, c1.b,
+        c2.r, c2.g, c2.b,
+        c3.r, c3.g, c3.b
+    )
+}
+
+pub fn draw_liquid_glass_panel(
+    handle: i32, x: f64, y: f64, w: f64, h: f64, radius: f64,
+    blur_px: i32, tint: Color, border_a: f64, sheen_a: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_liquid_glass_panel(
+        handle, x, y, w, h, radius,
+        blur_px, tint.r, tint.g, tint.b, tint.a,
+        border_a, sheen_a
+    )
+}
+
+pub fn draw_doodle_hand_png_ex(
+    handle: i32, sprite_id: i32,
+    nib_x: f64, nib_y: f64,
+    hotspot_x: f64, hotspot_y: f64,
+    angle_rad: f64, lift_progress: f64, hand_scale: f64,
+    flip_x: bool
+) needs { NativeMedia } {
+    let fx = if flip_x { 1 } else { 0 }
+    let _ = NativeMedia.draw_doodle_hand_png_ex(
+        handle, sprite_id, nib_x, nib_y, hotspot_x, hotspot_y, angle_rad, lift_progress, hand_scale, fx
+    )
+}
+
+pub fn video_open(path: str) -> i32 needs { NativeMedia } {
+    NativeMedia.video_open(path)
+}
+
+pub fn video_draw_frame(
+    surf_handle: i32, vid_handle: i32, time_s: f64,
+    x: f64, y: f64, w: f64, h: f64, radius: f64, alpha: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.video_draw_frame(surf_handle, vid_handle, time_s, x, y, w, h, radius, alpha)
+}
+
+pub fn video_close(vid_handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.video_close(vid_handle)
+}
+
+pub fn raster_open(
+    path: str,
+    dst_x: f64, dst_y: f64, dst_w: f64, dst_h: f64,
+    max_strokes: i32
+) -> i32 needs { NativeMedia } {
+    NativeMedia.raster_open(path, dst_x, dst_y, dst_w, dst_h, max_strokes)
+}
+
+pub fn raster_stroke_count(handle: i32) -> i32 needs { NativeMedia } {
+    NativeMedia.raster_stroke_count(handle)
+}
+
+pub fn raster_get_stroke(handle: i32, idx: i32) -> Vec<f64> needs { NativeMedia } {
+    let n_pts = NativeMedia.raster_stroke_len(handle, idx)
+    let out: Vec<f64> = Vec.new()
+    let k: i32 = 0
+    while k < n_pts {
+        out.push(NativeMedia.raster_stroke_pt_x(handle, idx, k))
+        out.push(NativeMedia.raster_stroke_pt_y(handle, idx, k))
+        k = k + 1
+    }
+    out
+}
+
+pub fn raster_draw_color_reveal(
+    surf_handle: i32, raster_handle: i32,
+    progress: f64, alpha: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.raster_draw_color_reveal(surf_handle, raster_handle, progress, alpha)
+}
+
+pub fn raster_close(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.raster_close(handle)
+}
+
+pub fn audio_load(path: str, offset_s: f64, dur_s: f64) -> i32 needs { NativeMedia } {
+    NativeMedia.audio_load(path, offset_s, dur_s)
+}
+pub fn audio_get_bpm(handle: i32) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_get_bpm(handle)
+}
+pub fn audio_get_phase_s(handle: i32) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_get_phase_s(handle)
+}
+pub fn audio_get_rms(handle: i32) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_get_rms(handle)
+}
+pub fn audio_get_energy(handle: i32, t_s: f64) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_get_energy(handle, t_s)
+}
+pub fn audio_get_kick(handle: i32, t_s: f64) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_get_kick(handle, t_s)
+}
+pub fn audio_write_to_encoder(enc_handle: i32, audio_handle: i32, dur_s: f64) -> i32 needs { NativeMedia } {
+    NativeMedia.audio_write_to_encoder(enc_handle, audio_handle, dur_s)
+}
+pub fn audio_write_mixed_to_encoder(enc_handle: i32, audio_handle: i32, foley_lr: [f32], wav_gain: f64, foley_gain: f64) -> i32 needs { NativeMedia } {
+    NativeMedia.audio_write_mixed_to_encoder(enc_handle, audio_handle, foley_lr, wav_gain, foley_gain)
+}
+pub fn audio_close(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.audio_close(handle)
+}
+
+pub fn draw_arc(
+    surf: i32, cx: f64, cy: f64, radius: f64,
+    a0: f64, a1: f64, line_w: f64, col: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_arc(surf, cx, cy, radius, a0, a1, line_w, col.r, col.g, col.b, col.a)
+}
+
+pub fn draw_morph_shape(
+    surf: i32, cx: f64, cy: f64, radius: f64,
+    shape_t: f64, rot: f64, col: Color, stroke_w: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_morph_shape(surf, cx, cy, radius, shape_t, rot, col.r, col.g, col.b, col.a, stroke_w)
+}
+
+pub fn draw_text_scaled(
+    surf: i32, text: str, font_desc: str,
+    cx: f64, cy: f64, sx: f64, sy: f64, col: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_text_scaled(surf, text, font_desc, cx, cy, sx, sy, col.r, col.g, col.b, col.a)
+}
+
+pub fn fill_quad(
+    surf: i32,
+    x1: f64, y1: f64, x2: f64, y2: f64,
+    x3: f64, y3: f64, x4: f64, y4: f64,
+    col: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.fill_quad(surf, x1, y1, x2, y2, x3, y3, x4, y4, col.r, col.g, col.b, col.a)
+}
+
+pub fn load_image(path: str) -> i32 needs { NativeMedia } {
+    NativeMedia.load_image(path)
+}
+
+pub fn draw_image_ex(
+    surf: i32, sprite_id: i32,
+    cx: f64, cy: f64, target_w: f64, target_h: f64,
+    angle_rad: f64, alpha: f64, corner_radius: f64, blend_mode: i32
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_image_ex(surf, sprite_id, cx, cy, target_w, target_h, angle_rad, alpha, corner_radius, blend_mode)
+}
+
+pub fn draw_image_radial_ring(
+    surf: i32, sprite_id: i32,
+    cx: f64, cy: f64, ring_radius: f64, count: i32,
+    item_size: f64, rot_offset: f64, alpha: f64, blend_mode: i32
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_image_radial_ring(surf, sprite_id, cx, cy, ring_radius, count, item_size, rot_offset, alpha, blend_mode)
+}
+
+pub fn draw_starburst(
+    surf: i32, cx: f64, cy: f64,
+    outer_r: f64, inner_r: f64, rays: i32,
+    rot_rad: f64, spread_progress: f64, col: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_starburst(surf, cx, cy, outer_r, inner_r, rays, rot_rad, spread_progress, col.r, col.g, col.b, col.a)
+}
+
+pub fn fill_rect_grad(
+    surf: i32,
+    x: f64, y: f64, w: f64, h: f64, radius: f64,
+    x0: f64, y0: f64, c0: Color,
+    x1: f64, y1: f64, c1: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.fill_rect_grad(surf, x, y, w, h, radius, x0, y0, c0.r, c0.g, c0.b, c0.a, x1, y1, c1.r, c1.g, c1.b, c1.a)
+}
+
+pub fn fill_optical_glow(
+    surf: i32,
+    cx: f64, cy: f64, r_inner: f64, r_outer: f64,
+    col: Color, a_inner: f64, a_outer: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.fill_optical_glow(surf, cx, cy, r_inner, r_outer, col.r, col.g, col.b, a_inner, a_outer)
+}
+
+pub fn draw_text_glow(
+    surf: i32, text: str, font_desc: str,
+    cx: f64, cy: f64, sx: f64, sy: f64,
+    col: Color, glow_radius: f64, glow_alpha: f64
+) needs { NativeMedia } {
+    let tb = std.bytes.of_str(text)
+    let fb = std.bytes.of_str(font_desc)
+    let _ = NativeMedia.draw_text_glow(surf, tb.view_of(), fb.view_of(), cx, cy, sx, sy, col.r, col.g, col.b, col.a, glow_radius, glow_alpha)
+}
+
+pub fn camera_begin(handle: i32, cam_x: f64, cam_y: f64, zoom: f64) needs { NativeMedia } {
+    let _ = NativeMedia.camera_begin(handle, cam_x, cam_y, zoom)
+}
+pub fn camera_end(handle: i32) needs { NativeMedia } {
+    let _ = NativeMedia.camera_end(handle)
+}
+pub fn draw_world_grid(handle: i32, cam_x: f64, cam_y: f64, zoom: f64, step: f64, line_w: f64, c: Color) needs { NativeMedia } {
+    let _ = NativeMedia.draw_world_grid(handle, cam_x, cam_y, zoom, step, line_w, c.r, c.g, c.b, c.a)
+}
+
+pub fn raster_draw_puppet(surf_handle: i32, raster_handle: i32, cx: f64, cy: f64, scale_x: f64, scale_y: f64, angle_rad: f64, alpha: f64) needs { NativeMedia } {
+    let _ = NativeMedia.raster_draw_puppet(surf_handle, raster_handle, cx, cy, scale_x, scale_y, angle_rad, alpha)
+}
+
+pub fn audio_wav_rms_at(path: str, t_s: f64) -> f64 needs { NativeMedia } {
+    NativeMedia.audio_wav_rms_at(path, t_s)
+}
+
+pub fn draw_mesh_3d(
+    surf_handle: i32, kind_id: i32,
+    cx: f64, cy: f64, scale: f64,
+    yaw: f64, pitch: f64, roll: f64,
+    c: Color
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_mesh_3d(surf_handle, kind_id, cx, cy, scale, yaw, pitch, roll, c.r, c.g, c.b, c.a)
+}
+
+pub fn draw_studio_character(
+    surf_handle: i32, preset_id: i32, action_id: i32,
+    cx: f64, cy: f64, sc: f64,
+    t_s: f64, speech_rms: f64, alpha: f64
+) needs { NativeMedia } {
+    let _ = NativeMedia.draw_studio_character(surf_handle, preset_id, action_id, cx, cy, sc, t_s, speech_rms, alpha)
+}
+
+pub fn render_broadcast_job(path: str) -> i32 needs { NativeMedia } {
+    let pb = std.bytes.of_str(path)
+    NativeMedia.render_broadcast_job(pb.view_of())
+}

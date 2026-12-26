@@ -1,0 +1,37 @@
+{
+  "title": "Ref 08 1:1 Replication - gabrielbuzziv-4ff0c6 (App Commercial Showcase)",
+  "brand": "Hema",
+  "version": "v1.0.5",
+  "style": "paper_ui",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "bpm": 120.0,
+  "fade_in_s": 0.05,
+  "fade_out_s": 0.15,
+  "show_hud": false,
+  "cta": "",
+  "segments": [
+    {
+      "module": "app_commercial_showcase",
+      "style": "paper_ui",
+      "duration_s": 15.0,
+      "transition": "cut",
+      "kicker": "O enxoval do seu bebê, peça por peça, com calma e carinho.",
+      "headline": "Hema",
+      "subheadline": "hema.studio",
+      "badge": "",
+      "items": [
+        "demos/08-app-commercial-reel/assets/plate_flatlay.jpg",
+        "demos/08-app-commercial-reel/assets/plate_nursery_empty.jpg",
+        "demos/08-app-commercial-reel/assets/plate_nursery_full.jpg"
+      ],
+      "metric_num": 92,
+      "metric_label": "%",
+      "code_line1": "",
+      "code_line2": "",
+      "accent_hex": "#7D5AB8",
+      "elements": []
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "preset": "news_hybrid",
+  "is_breaking": true,
+  "output": {
+    "mp4_path": "out/hema_v31_breaking_news_ticker_1080p.mp4",
+    "poster_path": "demos/23-hema-v31-all-presets/d23_poster.jpg",
+    "qa_sheet_path": "out/hema_v31_breaking_qa_sheet.jpg",
+    "probe_report_path": "demos/23-hema-v31-all-presets/d23_probe.json",
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "target_lufs": -14.0
+  },
+  "brand": {
+    "masthead_left": "HEMA NEWS DESK",
+    "masthead_tag": "BREAKING",
+    "safe_margin_px": 108
+  },
+  "audio": {
+    "narration_wav": "demos/22-hema-news-v3/vo.wav",
+    "intro_lead_sec": 0.2
+  },
+  "ticker": {
+    "enabled": true,
+    "badge": "BREAKING",
+    "badge_color": "#991B1B",
+    "speed_px_sec": 115.0,
+    "items": [
+      "PAN-AFRICAN DOCTORAL CONSORTIUM APPROVES 27 NEW RESEARCH GRANTS FOR 2026 COHORT",
+      "BEN GUERIR CONFIRMED AS HOST FOR 2028 AFRICA-EUROPE RESEARCH EXCELLENCE SUMMIT",
+      "EAST AFRICA ELIGIBLE SUBMISSIONS RISE 10 PERCENTAGE POINTS YEAR-ON-YEAR",
+      "WATCH CONTINUOUS LIVE COVERAGE AT HEMA.STUDIO"
+    ]
+  },
+  "scenes": [
+    {
+      "id": "flash_open",
+      "type": "media_with_glass",
+      "start_sec": 0.0,
+      "end_sec": 4.5,
+      "media": {
+        "kind": "photo",
+        "path": "demos/22-hema-news-v3/campus.jpg",
+        "ken_burns": {
+          "zoom_start": 1.0,
+          "zoom_end": 1.06,
+          "pan_x": [
+            0.0,
+            0.015
+          ],
+          "pan_y": [
+            0.0,
+            -0.008
+          ]
+        }
+      },
+      "masthead_tag": "BREAKING",
+      "location_pill": "KIGALI, RWANDA",
+      "overlay": {
+        "template": "lower_third_card",
+        "theme": "matte_obsidian",
+        "kicker": "BREAKING NEWS FLASH  |  26 DECEMBER 2026",
+        "headline": "27 Continental Research Grants Cleared for 2026",
+        "subtitle": "Apple Liquid Glass lower-third automatically lifts above the scrolling ticker."
+      }
+    },
+    {
+      "id": "matrix_3col",
+      "type": "editorial_board",
+      "start_sec": 4.5,
+      "end_sec": 9.5,
+      "background": "#F5F4F0",
+      "template": "comparative_matrix_3col",
+      "kicker": "COMPARATIVE ARCHITECTURE  |  THREE RESEARCH PROGRAMMES",
+      "headline": "Continental Funding & Mobility Pillars Compared",
+      "subhead": "Identical structural benchmarks across three flagship pan-African university programmes",
+      "columns": [
+        {
+          "tag": "PILLAR 01",
+          "title": "Doctoral Mobility Grants",
+          "color": "#166534",
+          "rows": [
+            {
+              "label": "STATUS",
+              "value": "Active 2026 Cohort"
+            },
+            {
+              "label": "SCALE",
+              "value": "425 eligible proposals across 5 regions"
+            },
+            {
+              "label": "CEILING",
+              "value": "$25K per research cluster"
+            },
+            {
+              "label": "STRUCTURE",
+              "value": "Double-blind peer review by 55 evaluators"
+            }
+          ]
+        },
+        {
+          "tag": "PILLAR 02",
+          "title": "CoRE Summit Network",
+          "color": "#D99B26",
+          "rows": [
+            {
+              "label": "STATUS",
+              "value": "Confirmed for 2028"
+            },
+            {
+              "label": "SCALE",
+              "value": "23 partner universities across Africa & Europe"
+            },
+            {
+              "label": "HOST HUB",
+              "value": "UM6P Campus, Ben Guerir, Morocco"
+            },
+            {
+              "label": "STRUCTURE",
+              "value": "Joint labs and co-supervised PhD fellowships"
+            }
+          ]
+        },
+        {
+          "tag": "PILLAR 03",
+          "title": "Green Hydrogen School",
+          "color": "#1D4ED8",
+          "rows": [
+            {
+              "label": "STATUS",
+              "value": "Decree No. 076 Authorized"
+            },
+            {
+              "label": "SCALE",
+              "value": "10 accredited Algerian universities"
+            },
+            {
+              "label": "DURATION",
+              "value": "3-year national doctoral track"
+            },
+            {
+              "label": "STRUCTURE",
+              "value": "Coordinated by University of M'sila"
+            }
+          ]
+        }
+      ],
+      "source_footer": "Source: HEMA Research Desk Comparative Ledger (December 2026)."
+    },
+    {
+      "id": "donut_board",
+      "type": "editorial_board",
+      "start_sec": 9.5,
+      "end_sec": 14.5,
+      "background": "#F5F4F0",
+      "template": "donut_kpis",
+      "kicker": "QUANTITATIVE AUDIT  |  2026 SELECTION METRICS",
+      "headline": "Animated Radial KPI Gauges",
+      "subhead": "Key conversion, equity, and regional participation ratios across the 2026 cycle",
+      "donuts": [
+        {
+          "value": "89%",
+          "percent": 89.1,
+          "label": "Eligibility Rate",
+          "detail": "425 of 477 received",
+          "color": "#166534"
+        },
+        {
+          "value": "63%",
+          "percent": 63.0,
+          "label": "Women Applicants",
+          "detail": "2026 cohort share",
+          "color": "#228B4E"
+        },
+        {
+          "value": "44%",
+          "percent": 44.0,
+          "label": "West Africa Share",
+          "detail": "Top submitting region",
+          "color": "#D99B26"
+        },
+        {
+          "value": "25%",
+          "percent": 25.0,
+          "label": "East Africa Share",
+          "detail": "+10 pp growth vs 2025",
+          "color": "#1D4ED8"
+        }
+      ],
+      "source_footer": "Source: Research Secretariat 2026 Selection Report (16 December 2026)."
+    }
+  ]
+}

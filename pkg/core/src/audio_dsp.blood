@@ -1,0 +1,388 @@
+namespace core
+
+pub const SAMPLE_RATE: i32 = 48000
+
+pub struct AudioBuffer {
+    pub samples: Vec<f32>
+    pub num_frames: u64
+}
+
+pub fn create_audio_buffer(duration_s: f64) -> AudioBuffer {
+    let n_frames = max_f64(duration_s * 48000.0, 4800.0).to_u64()
+    let total_floats = n_frames * 2
+    let samples = Vec.filled(total_floats, 0.0f32)
+    AudioBuffer { samples, num_frames: n_frames }
+}
+
+fn xorshift64(state: u64) -> u64 {
+    let x = state
+    x = x ^ (x << 13u64)
+    x = x ^ (x >> 7u64)
+    x = x ^ (x << 17u64)
+    x
+}
+
+fn rand_bipolar(state: u64) -> (f64, u64) {
+    let next = xorshift64(state)
+    let norm = ((next & 65535u64).to_f64() / 32768.0) - 1.0
+    (norm, next)
+}
+
+pub fn add_sample(mut buf: AudioBuffer, frame: u64, l: f64, r: f64) {
+    if frame < buf.num_frames {
+        let idx = frame * 2
+        buf.samples[idx] = (buf.samples[idx].to_f64() + l).to_f32()
+        buf.samples[idx + 1] = (buf.samples[idx + 1].to_f64() + r).to_f32()
+    }
+}
+
+// Velocity-coupled 48 kHz whiteboard marker / chalk / eraser foley synthesizer (calibrated subtle gain)
+pub fn mix_doodle_foley(mut buf: AudioBuffer, tl: DoodleTimeline, squeak_amount: f64, is_chalk: bool) {
+    let rng: u64 = 987654321012345u64
+    let lp_state: f64 = 0.0
+    let hp_state: f64 = 0.0
+    let prev_x: f64 = 0.0
+    let env: f64 = 0.0
+    let prev_down = false
+    let tap_env: f64 = 0.0
+    let squeak_phase: f64 = 0.0
+
+    // Evaluate kinematics every 96 samples (2ms) for tight audio/video lock
+    let block: u64 = 96
+    let f: u64 = 0
+    while f < buf.num_frames {
+        let t_s = f.to_f64() / 48000.0
+        let kin = sample_doodle_kinematics(tl, t_s)
+
+        if kin.pen_down && !prev_down {
+            tap_env = 0.65 // Subtle nib touchdown impulse
+        }
+        prev_down = kin.pen_down
+
+        let target_gain = if kin.pen_down && kin.velocity_px_s > 15.0 {
+            clamp_f64(sqrt_f64(kin.velocity_px_s / 680.0) * 0.22, 0.04, 0.28)
+        } else {
+            0.0
+        }
+
+        let speed_norm = clamp_f64(kin.velocity_px_s / 900.0, 0.0, 1.0)
+        let lp_alpha = if kin.is_erasing {
+            0.08 + 0.04 * speed_norm
+        } else if is_chalk {
+            0.24 + 0.14 * speed_norm
+        } else {
+            0.14 + 0.16 * speed_norm
+        }
+        let hp_alpha = if kin.is_erasing { 0.96 } else { 0.88 }
+
+        let end_f = f + block
+        if end_f > buf.num_frames {
+            end_f = buf.num_frames
+        }
+
+        let s = f
+        while s < end_f {
+            if target_gain > env {
+                env = env + (target_gain - env) * 0.008
+            } else {
+                env = env * 0.9965
+            }
+
+            let (noise, next_rng) = rand_bipolar(rng)
+            rng = next_rng
+
+            lp_state = lp_state + lp_alpha * (noise - lp_state)
+            let bp = hp_alpha * (hp_state + lp_state - prev_x)
+            hp_state = bp
+            prev_x = lp_state
+
+            let out = bp * env
+
+            if !kin.is_erasing && !is_chalk && squeak_amount > 0.01 && kin.pen_down && speed_norm > 0.58 {
+                let freq = 2450.0 + speed_norm * 850.0
+                squeak_phase = squeak_phase + TAU * freq / 48000.0
+                out = out + sin_f64(squeak_phase) * squeak_amount * 0.038 * env
+            }
+
+            if tap_env > 0.001 {
+                let tap_sig = sin_f64(s.to_f64() * 0.09) * tap_env * 0.14
+                out = out + tap_sig
+                tap_env = tap_env * 0.994
+            }
+
+            let pan = clamp_f64((kin.nib_x / 1920.0) * 2.0 - 1.0, -0.60, 0.60)
+            let gl = 0.5 * (1.0 - pan * 0.45)
+            let gr = 0.5 * (1.0 + pan * 0.45)
+            add_sample(mut buf, s, out * gl, out * gr)
+            s = s + 1
+        }
+        f = end_f
+    }
+}
+
+// 128 BPM Agency Kinetic Motion-Design Electronic Groove (Kick + Hats + Snare + Syncopated Bass + Stabs)
+pub fn mix_kinetic_groove_128bpm(mut buf: AudioBuffer, bpm: f64, gain: f64) {
+    let beat_s = 60.0 / max_f64(bpm, 60.0)
+    let sixteenth_s = beat_s * 0.25
+    let dur_s = buf.num_frames.to_f64() / 48000.0
+    let bass_notes = [55.0f64, 55.0, 65.41, 49.0, 55.0, 55.0, 73.42, 65.41]
+    let rng: u64 = 7771239876543u64
+
+    let step: i32 = 0
+    let t_step = 0.0
+    while t_step < dur_s {
+        let f0 = (t_step * 48000.0).to_u64()
+        let in_bar = step % 16
+
+        // 1. Punchy Four-on-the-floor Kick (steps 0, 4, 8, 12)
+        if in_bar == 0 || in_bar == 4 || in_bar == 8 || in_bar == 12 {
+            let kn: u64 = 11000
+            let phase = 0.0
+            let i: u64 = 0
+            while i < kn && f0 + i < buf.num_frames {
+                let t = i.to_f64() / 48000.0
+                let freq = 148.0 * exp_f64(-26.0 * t) + 46.0
+                phase = phase + TAU * freq / 48000.0
+                let env = exp_f64(-10.5 * t) * clamp_f64(t / 0.0025, 0.0, 1.0)
+                let sig = sin_f64(phase) * env * 0.68 * gain
+                add_sample(mut buf, f0 + i, sig, sig)
+                i = i + 1
+            }
+        }
+
+        // 2. Snappy Snare/Clap on Beats 2 & 4 (steps 4, 12)
+        if in_bar == 4 || in_bar == 12 {
+            let sn: u64 = 7200
+            let prev_n = 0.0
+            let i: u64 = 0
+            while i < sn && f0 + i < buf.num_frames {
+                let t = i.to_f64() / 48000.0
+                let (nz, nr) = rand_bipolar(rng)
+                rng = nr
+                let hp = nz - prev_n * 0.72
+                prev_n = nz
+                let env = exp_f64(-22.0 * t)
+                let body = sin_f64(TAU * 195.0 * t) * exp_f64(-35.0 * t) * 0.45
+                let sig = (hp * 0.42 * env + body) * 0.55 * gain
+                add_sample(mut buf, f0 + i, sig * 0.96, sig * 1.04)
+                i = i + 1
+            }
+        }
+
+        // 3. Crisp 16th-note Hi-Hats (accent on offbeats 2, 6, 10, 14)
+        let hat_gain = if in_bar % 4 == 2 { 0.24 } else if in_bar % 2 == 1 { 0.10 } else { 0.06 }
+        let hn: u64 = if in_bar % 4 == 2 { 3400 } else { 1500 }
+        let hp_prev = 0.0
+        let hi: u64 = 0
+        while hi < hn && f0 + hi < buf.num_frames {
+            let t = hi.to_f64() / 48000.0
+            let (nz, nr) = rand_bipolar(rng)
+            rng = nr
+            let hp = nz - hp_prev * 0.88
+            hp_prev = nz
+            let env = exp_f64(-48.0 * t)
+            let sig = hp * env * hat_gain * gain
+            add_sample(mut buf, f0 + hi, sig * 1.05, sig * 0.95)
+            hi = hi + 1
+        }
+
+        // 4. Syncopated Warm FM Bassline (steps 0, 2, 3, 6, 8, 10, 14)
+        if in_bar == 0 || in_bar == 2 || in_bar == 6 || in_bar == 8 || in_bar == 10 || in_bar == 14 {
+            let bar_idx = ((step / 16) % 8).to_u64()
+            let bf = bass_notes[bar_idx]
+            let bn: u64 = 9600
+            let bi: u64 = 0
+            while bi < bn && f0 + bi < buf.num_frames {
+                let t = bi.to_f64() / 48000.0
+                let env = exp_f64(-9.5 * t) * clamp_f64(t / 0.004, 0.0, 1.0)
+                let mod_v = sin_f64(TAU * bf * 2.0 * t) * 1.15 * exp_f64(-14.0 * t)
+                let sig = sin_f64(TAU * bf * t + mod_v) * env * 0.42 * gain
+                add_sample(mut buf, f0 + bi, sig, sig)
+                bi = bi + 1
+            }
+        }
+
+        // 5. Stereo Pluck Chord Stab on every bar downbeat (step 0)
+        if in_bar == 0 {
+            let cn: u64 = 18000
+            let ci: u64 = 0
+            while ci < cn && f0 + ci < buf.num_frames {
+                let t = ci.to_f64() / 48000.0
+                let env = exp_f64(-7.0 * t) * clamp_f64(t / 0.005, 0.0, 1.0)
+                let c1 = sin_f64(TAU * 220.0 * t)
+                let c2 = sin_f64(TAU * 261.63 * t)
+                let c3 = sin_f64(TAU * 329.63 * t)
+                let c4 = sin_f64(TAU * 440.0 * t)
+                let sig = (c1 + c2 * 0.8 + c3 * 0.7 + c4 * 0.5) * 0.14 * env * gain
+                add_sample(mut buf, f0 + ci, sig * 1.08, sig * 0.92)
+                ci = ci + 1
+            }
+        }
+
+        step = step + 1
+        t_step = step.to_f64() * sixteenth_s
+    }
+}
+
+// Clean minimalist editorial pulse for 9:16 Vertical Shorts
+pub fn mix_editorial_short_bed(mut buf: AudioBuffer, gain: f64) {
+    let beat_s = 0.5 // 120 BPM crisp editorial groove
+    let dur_s = buf.num_frames.to_f64() / 48000.0
+    let notes = [261.63f64, 329.63, 392.0, 523.25]
+    let step: i32 = 0
+    let t0 = 0.0
+    while t0 < dur_s {
+        let f0 = (t0 * 48000.0).to_u64()
+        let idx = (step % 4).to_u64()
+        let freq = notes[idx]
+        // Warm rhodes-like bell pluck
+        let pn: u64 = 14400
+        let i: u64 = 0
+        while i < pn && f0 + i < buf.num_frames {
+            let t = i.to_f64() / 48000.0
+            let env = exp_f64(-8.5 * t) * clamp_f64(t / 0.006, 0.0, 1.0)
+            let sig = (sin_f64(TAU * freq * t) * 0.75 + sin_f64(TAU * freq * 2.0 * t) * 0.18) * env * 0.30 * gain
+            add_sample(mut buf, f0 + i, sig * 0.94, sig * 1.06)
+            i = i + 1
+        }
+        // Soft sub pulse on beats 0 & 2
+        if step % 2 == 0 {
+            let kn: u64 = 9600
+            let ph = 0.0
+            let j: u64 = 0
+            while j < kn && f0 + j < buf.num_frames {
+                let t = j.to_f64() / 48000.0
+                let kf = 98.0 * exp_f64(-20.0 * t) + 48.0
+                ph = ph + TAU * kf / 48000.0
+                let env = exp_f64(-12.0 * t) * clamp_f64(t / 0.003, 0.0, 1.0)
+                let sig = sin_f64(ph) * env * 0.36 * gain
+                add_sample(mut buf, f0 + j, sig, sig)
+                j = j + 1
+            }
+        }
+        step = step + 1
+        t0 = step.to_f64() * beat_s
+    }
+}
+
+// Apple Keynote style deep sub-bass impact hit
+pub fn mix_sub_hit(mut buf: AudioBuffer, start_s: f64, start_hz: f64, dur_s: f64, gain: f64) {
+    let f0 = max_f64(start_s * 48000.0, 0.0).to_u64()
+    let n = (dur_s * 48000.0).to_u64()
+    let phase = 0.0
+    let i: u64 = 0
+    while i < n && f0 + i < buf.num_frames {
+        let t = i.to_f64() / 48000.0
+        let freq = start_hz * exp_f64(-3.2 * t) + 38.0
+        phase = phase + TAU * freq / 48000.0
+        let env = exp_f64(-4.5 * t) * clamp_f64(t / 0.008, 0.0, 1.0)
+        let sig = (sin_f64(phase) * 0.85 + sin_f64(phase * 2.0) * 0.15) * env * gain
+        add_sample(mut buf, f0 + i, sig, sig)
+        i = i + 1
+    }
+}
+
+// Swept bandpass kinetic transition whoosh
+pub fn mix_whoosh(mut buf: AudioBuffer, start_s: f64, dur_s: f64, gain: f64) {
+    let f0 = max_f64(start_s * 48000.0, 0.0).to_u64()
+    let n = (dur_s * 48000.0).to_u64()
+    let rng: u64 = 1234567891u64 + f0
+    let lp = 0.0
+    let i: u64 = 0
+    while i < n && f0 + i < buf.num_frames {
+        let p = i.to_f64() / max_f64(n.to_f64(), 1.0)
+        let env = sin_f64(p * PI)
+        let alpha = 0.03 + 0.22 * env * env
+        let (nz, nr) = rand_bipolar(rng)
+        rng = nr
+        lp = lp + alpha * (nz - lp)
+        let sig = lp * env * gain
+        add_sample(mut buf, f0 + i, sig * (1.0 - p * 0.25), sig * (0.75 + p * 0.25))
+        i = i + 1
+    }
+}
+
+// Crisp tactile UI click / pop
+pub fn mix_ui_click(mut buf: AudioBuffer, start_s: f64, gain: f64) {
+    let f0 = max_f64(start_s * 48000.0, 0.0).to_u64()
+    let n: u64 = 2400
+    let i: u64 = 0
+    while i < n && f0 + i < buf.num_frames {
+        let t = i.to_f64() / 48000.0
+        let env = exp_f64(-85.0 * t)
+        let sig = (sin_f64(TAU * 920.0 * t) * 0.6 + sin_f64(TAU * 1840.0 * t) * 0.4) * env * gain
+        add_sample(mut buf, f0 + i, sig, sig)
+        i = i + 1
+    }
+}
+
+// Broadcast live-news breaking stinger chord
+pub fn mix_news_stinger(mut buf: AudioBuffer, start_s: f64, gain: f64) {
+    let notes = [440.0f64, 554.37, 659.25, 880.0]
+    let k: u64 = 0
+    while k < 4 {
+        let t0 = start_s + k.to_f64() * 0.095
+        let f0 = max_f64(t0 * 48000.0, 0.0).to_u64()
+        let n: u64 = 28800
+        let freq = notes[k]
+        let i: u64 = 0
+        while i < n && f0 + i < buf.num_frames {
+            let t = i.to_f64() / 48000.0
+            let env = exp_f64(-5.8 * t) * clamp_f64(t / 0.006, 0.0, 1.0)
+            let sig = (sin_f64(TAU * freq * t) * 0.7 + sin_f64(TAU * freq * 2.0 * t) * 0.22) * env * gain * 0.55
+            add_sample(mut buf, f0 + i, sig, sig)
+            i = i + 1
+        }
+        k = k + 1
+    }
+}
+
+// Warm cinema / broadcast underscore pad
+pub fn mix_ambient_pad(mut buf: AudioBuffer, root_hz: f64, gain: f64) {
+    let freqs = [root_hz, root_hz * 1.498, root_hz * 2.0]
+    let i: u64 = 0
+    while i < buf.num_frames {
+        let t = i.to_f64() / 48000.0
+        let dur = buf.num_frames.to_f64() / 48000.0
+        let fade_in = clamp_f64(t / 0.6, 0.0, 1.0)
+        let fade_out = clamp_f64((dur - t) / 0.8, 0.0, 1.0)
+        let env = fade_in * fade_out * (0.85 + 0.15 * sin_f64(TAU * 0.25 * t))
+        let l = (sin_f64(TAU * freqs[0] * t) * 0.5 + sin_f64(TAU * freqs[1] * t) * 0.3 + sin_f64(TAU * freqs[2] * t) * 0.2) * env * gain
+        let r = (sin_f64(TAU * (freqs[0] + 0.4) * t) * 0.5 + sin_f64(TAU * freqs[1] * t) * 0.3 + sin_f64(TAU * (freqs[2] - 0.3) * t) * 0.2) * env * gain
+        add_sample(mut buf, i, l, r)
+        i = i + 1
+    }
+}
+
+// True-peak soft-knee limiter + RMS loudness normalizer
+pub fn master_normalize_lufs(mut buf: AudioBuffer, target_rms: f64) -> f64 {
+    let sum_sq = 0.0
+    let n = buf.samples.len()
+    let i: u64 = 0
+    while i < n {
+        let v = buf.samples[i].to_f64()
+        sum_sq = sum_sq + v * v
+        i = i + 1
+    }
+    let rms = sqrt_f64(sum_sq / max_f64(n.to_f64(), 1.0))
+    let gain = if rms > 0.0005 { clamp_f64(target_rms / rms, 0.15, 4.0) } else { 1.0 }
+
+    let peak = 0.0
+    let j: u64 = 0
+    while j < n {
+        let v = buf.samples[j].to_f64() * gain
+        let lim = if v > 0.89 {
+            0.89 + (v - 0.89) / (1.0 + (v - 0.89) * 8.0) * 0.08
+        } else if v < -0.89 {
+            -0.89 + (v + 0.89) / (1.0 - (v + 0.89) * 8.0) * 0.08
+        } else {
+            v
+        }
+        buf.samples[j] = clamp_f64(lim, -0.95, 0.95).to_f32()
+        if abs_f64(lim) > peak {
+            peak = abs_f64(lim)
+        }
+        j = j + 1
+    }
+    rms * gain
+}

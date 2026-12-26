@@ -1,0 +1,27 @@
+# Build artifacts
+dist/
+target/
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+
+# Rendered media outputs
+*.mp4
+*.mov
+*.wav
+*.mkv
+out/
+tmp/
+
+# Node & npm
+node_modules/
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

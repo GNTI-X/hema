@@ -1,0 +1,19 @@
+{
+  "brand": "HEMA 0.5",
+  "eyebrow": "ZERO CHROMIUM · 60 FPS",
+  "headline": "Every Video. Native.",
+  "subheadline": "Liquid Glass, SVG & Image Doodles, Live B-Roll, and Doctor v2.",
+  "window_title": "hema v0.5  /  full_feature_pipeline.blood",
+  "code_line_1": "hema glass | hema doodle --image | hema broll | hema short",
+  "code_line_2": "hema doctor --fix && hema skill print // 48 kHz DSP + H.264",
+  "metric_1_val": "16+6",
+  "metric_1_label": "STUDIO FONTS & TEMPLATES",
+  "metric_2_val": "100/100",
+  "metric_2_label": "HEMA DOCTOR + CLI SKILLS",
+  "cta_text": "HEMA SKILL PRINT",
+  "cta_url": "hema.build",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration_s": 10.0
+}

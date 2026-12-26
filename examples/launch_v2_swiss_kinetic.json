@@ -1,0 +1,15 @@
+{
+  "brand": "HEMA 0.5",
+  "subtitle": "LIQUID GLASS · IMAGE DOODLES · B-ROLL CAPTIONS · DOCTOR v2",
+  "frame_word": "NATIVE",
+  "code_word": "60 FPS",
+  "ticker_word": "HEMA 0.5",
+  "ring_phrase": "LIQUID GLASS * IMAGE DOODLES * B-ROLL CAPTIONS * ASYNC H.264 * CLI SKILLS * ",
+  "metric_target": 5820,
+  "metric_unit": "FRAMES / MIN  ·  ZERO CHROMIUM  ·  48 KHZ DSP",
+  "bpm": 128.0,
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration_s": 12.0
+}

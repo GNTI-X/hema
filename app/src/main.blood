@@ -1,0 +1,755 @@
+namespace app
+
+priv fn span_to_str(rx: [u8], span: std.bytes.Span) -> str {
+    let end = span.off + span.len
+    if end > rx.len() {
+        return ""
+    }
+    std.bytes.to_str(rx[span.off..end]) ?? ""
+}
+
+priv fn json_resp(status: u16, move body: str) -> http.Response {
+    let r = http.Response.text(status, move body)
+    r.with_content_type("application/json; charset=utf-8")
+}
+
+priv fn query_param(raw_target: str, key: str, fallback: str) -> str {
+    let needle = "${key}="
+    let idx = raw_target.find(needle) catch { _ => return fallback.clone() }
+    let start = idx + needle.len()
+    let rest = raw_target[start..raw_target.len()]
+    let end = rest.find("&") catch { _ => rest.len() }
+    rest[0..end].clone()
+}
+
+priv fn render_workbench_frame(mode: str, t_s: f64, hl_dy: f64, logo_dx: f64) -> Vec<u8> needs { media_ffi.NativeMedia } fails { media_ffi.MediaError } {
+    if mode == "short" {
+        let surf = media_ffi.create_surface(540, 960, 1)?
+        media_ffi.save(surf)
+        media_ffi.scale(surf, 0.5, 0.5)
+        let sc = core.default_editorial_short()
+        core.draw_editorial_short_frame(surf, sc, t_s)
+        media_ffi.restore(surf)
+        let png = media_ffi.encode_png_mem(surf)?
+        media_ffi.destroy_surface(surf)
+        return png
+    }
+
+    let surf = media_ffi.create_surface(960, 540, 1)?
+    media_ffi.save(surf)
+    media_ffi.scale(surf, 0.5, 0.5)
+    if mode == "showreel" {
+        let sc = core.default_showreel_scene()
+        core.draw_showreel_frame(surf, sc, t_s)
+    } else if mode == "apple" {
+        let sc = core.default_apple_launch()
+        core.draw_launch_frame(surf, sc, t_s)
+    } else if mode == "google" {
+        let sc = core.default_google_launch()
+        core.draw_launch_frame(surf, sc, t_s)
+    } else if mode == "doodle" {
+        let sc = core.default_doodle_scene()
+        let tl = core.compile_doodle_scene_timeline(sc)
+        core.draw_doodle_frame(surf, sc, tl, t_s)
+    } else {
+        let sc = core.default_live_news()
+        sc.overrides.headline_dy = hl_dy
+        sc.overrides.logo_dx = logo_dx
+        core.draw_live_news_frame(surf, -1, sc, t_s)
+    }
+    media_ffi.restore(surf)
+    let png = media_ffi.encode_png_mem(surf)?
+    media_ffi.destroy_surface(surf)
+    png
+}
+
+priv fn handle_mcp(body: str) -> http.Response {
+    if body.contains("\"initialize\"") {
+        return json_resp(200, "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"protocolVersion\":\"2024-11-05\",\"serverInfo\":{\"name\":\"hema-video-engine\",\"version\":\"0.4.0\"},\"capabilities\":{\"tools\":{}}}}")
+    }
+    if body.contains("\"tools/list\"") {
+        return json_resp(200, "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"hema_render_showreel\",\"description\":\"Render an agency-grade 16:9 128 BPM Kinetic Motion Showreel MP4 with Swiss HUD, 3D wireframe torus, RGB-split slam, ticker wall, and rotating rings\"},{\"name\":\"hema_render_short\",\"description\":\"Render a 9:16 Vertical Editorial Kinetic Short MP4 (1080x1920 @ 60fps) with dot-grid paper, window shadows, mixed Sans/Italic Serif, cursor clicks, sparkles, and 3D button press\"},{\"name\":\"hema_render_doodle\",\"description\":\"Render a Whiteboard Doodle MP4 with photorealistic studio cutout PNG hands and subtle 48kHz velocity-coupled marker audio\"},{\"name\":\"hema_render_news\",\"description\":\"Render a 1080p60 Live News MP4 from JSON with semantic #id overrides\"},{\"name\":\"hema_audit_slop\",\"description\":\"Run the built-in Anti-AI-Slop Quality Critic Gate on any template or scene\"},{\"name\":\"hema_import_html\",\"description\":\"Transpile HyperFrames HTML/CSS/GSAP or Remotion TSX into a native Hema scene\"}]}}")
+    }
+    json_resp(200, "{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"status\":\"ready\",\"engine\":\"hema\",\"version\":\"0.4.0\"}}")
+}
+
+priv fn route_workbench(static_dir: str, wire: http.WireRequest, rx: [u8]) -> http.Response needs { media_ffi.NativeMedia, std.sys.Fs } {
+    let target = span_to_str(rx, wire.head.target)
+    let body = span_to_str(rx, wire.body)
+
+    if target.starts_with("/health") {
+        return json_resp(200, "{\"ok\":true,\"engine\":\"hema\",\"version\":\"0.4.0\",\"chromium\":false,\"anti_slop_gate\":true}")
+    }
+    if target.starts_with("/mcp") {
+        return handle_mcp(body)
+    }
+    if target.starts_with("/api/frame") {
+        let mode = query_param(target, "mode", "showreel")
+        let t_str = query_param(target, "t", "1.2")
+        let hl_str = query_param(target, "headline_dy", "0")
+        let lx_str = query_param(target, "logo_dx", "0")
+        let t_s = std.num.parse_f64(t_str) ?? 1.2
+        let hl_dy = std.num.parse_f64(hl_str) ?? 0.0
+        let logo_dx = std.num.parse_f64(lx_str) ?? 0.0
+        let png = render_workbench_frame(mode, t_s, hl_dy, logo_dx) catch {
+            _ => return json_resp(500, "{\"error\":\"frame_render_failed\"}")
+        }
+        let r = http.Response.bytes(200, move png)
+        return r.with_content_type("image/png")
+    }
+    if target == "/" || target.starts_with("/index.html") {
+        let html_path = "${static_dir}/index.html"
+        let html = std.sys.Fs.read_text(html_path) catch {
+            _ => "<html><body><h1>Hema Visual Motion Workbench</h1><p>index.html not found in ${static_dir}</p></body></html>"
+        }
+        let r = http.Response.text(200, move html)
+        return r.with_content_type("text/html; charset=utf-8")
+    }
+    json_resp(404, "{\"error\":\"not_found\"}")
+}
+
+layer HemaWorkbenchApp(static_dir: str): http.App needs { media_ffi.NativeMedia, std.sys.Fs } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        let _ = b
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        let wire = http.WireRequest {
+            head: req.head,
+            body: req.body_span,
+            trailers: req.trailers,
+        }
+        route_workbench(static_dir.clone(), wire, req.rx.view_of())
+    }
+}
+
+priv fn print_usage() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let msg = "Hema v1.0.0 - Native Blood-Powered Video & Motion-Graphics Engine (Zero Chromium)\n\nUsage:\n  hema styles                                     (List all 32 built-in Prompt-Motion styles)\n  hema modules                                    (List all 20 segment modules & 8 custom elements)\n  hema compose --init <style> <film.json>         (Scaffold a fully editable composable timeline)\n  hema compose <film.json> [--audio track.mp3] [out.mp4]\n  hema glass [config.json] [out.mp4] [--threads N]\n  hema showreel [config.json] [out.mp4] [--otio out.otio] [--threads N]\n  hema broll <input.mp4> [config.json] [out.mp4] [--threads N]\n  hema template <list|clone> [name] [out.json]\n  hema short [config.json] [out.mp4] [--otio out.otio]\n  hema doodle [doodle.json] [out.mp4] [--otio out.otio]\n  hema news [payload.json] [out.mp4] [--headline-dy N] [--logo-dx N] [--otio out.otio]\n  hema launch <apple_keynote|google_kinetic|dark_saas_studio|editorial_minimal> [brief.json] [out.mp4]\n  hema doctor <all|showreel|short|doodle>\n  hema audit <showreel|short|doodle|launch>\n  hema import-html <input.html> <out.hema.json> [--render out.mp4]\n  hema import-remotion <input.tsx> <out.hema.json> [--render out.mp4]\n  hema workbench [port] [static_dir]\n"
+    let _ = std.sys.Stdio.write_out(msg)?
+}
+
+priv fn log_stats(label: str, st: core.RenderStats) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let msg = "[hema] ${label} complete: ${st.output_path} (${st.width}x${st.height} @ ${st.fps}fps, ${st.total_frames} frames, ${st.render_ms}ms, audio_rms=${st.audio_rms})\n"
+    let _ = std.sys.Stdio.write_out(msg)?
+}
+
+pub fn main() fails { std.sys.IoError, media_ffi.MediaError, http.RouteConflict, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host, media_ffi.NativeMedia } {
+        let args = std.os.args()
+        if args.len() == 0 {
+            print_usage()?
+            return ()
+        }
+        let cmd = args[0]
+        let ti: u64 = 1
+        while ti + 1 < args.len() {
+            if args[ti] == "--threads" {
+                let tn = std.num.parse_i64(args[ti + 1]) ?? 0
+                let _ = media_ffi.set_encode_threads(tn.to_i32())
+            }
+            ti = ti + 1
+        }
+
+        if cmd == "styles" {
+            let _ = std.sys.Stdio.write_out(core.format_styles_catalog())?
+            return ()
+        }
+
+        if cmd == "modules" {
+            let _ = std.sys.Stdio.write_out(core.format_modules_catalog())?
+            return ()
+        }
+
+        if cmd == "compose" {
+            if args.len() >= 3 && args[1] == "--init" {
+                let style_id = args[2].clone()
+                let dest = if args.len() >= 4 { args[3].clone() } else { "film_${style_id}.json" }
+                let spec = core.default_compose_film(style_id)
+                std.sys.write_text(dest, std.json.encode(spec))?
+                let _ = std.sys.Stdio.write_out("[hema] initialized composable film (${style_id}) -> ${dest}\n  -> Edit segments[], mix styles, or add custom elements[], then run: hema compose ${dest} out.mp4\n")?
+                return ()
+            }
+            let cfg_path = ""
+            let out_path = "hema_compose.mp4"
+            let audio_path = ""
+            let audio_offset_s: f64 = 0.0
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--threads" && i + 1 < args.len() {
+                    i = i + 2
+                } else if a == "--audio" && i + 1 < args.len() {
+                    audio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--audio-offset" && i + 1 < args.len() {
+                    audio_offset_s = std.num.parse_f64(args[i + 1])?
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    cfg_path = a.clone()
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let spec = if cfg_path.len() > 0 {
+                let raw = std.sys.Fs.read_text(cfg_path)?
+                std.json.decode<core.ComposeFilmSpec>(raw)?
+            } else {
+                core.default_compose_film("paper_ui")
+            }
+            let (st, audit) = core.render_compose_film_mp4(spec, audio_path, audio_offset_s, out_path)?
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            log_stats("compose-${spec.style}", st)?
+            return ()
+        }
+
+        if cmd == "guide" {
+            let which = if args.len() > 1 { args[1].clone() } else { "list" }
+            if which == "list" {
+                let _ = std.sys.Stdio.write_out("Hema v1.0.0 Built-in Agent Guides:\n  - hema guide agent      (Master AI Agent Operator Manual & Golden Workflow)\n  - hema guide templates  (JSON Schemas, Character Budgets & Beat Timelines)\n  - hema guide doodle     (SVG Path Importer & Raster Image-to-Doodle Guide)\n  - hema guide doctor     (Hema Doctor v2 Collision, Alignment & Visual QA Guide)\n  - hema skill print      (Print drop-in Agent SKILL.md to stdout)\n")?
+                return ()
+            }
+            let path = if which == "agent" {
+                "docs/AGENT_GUIDE.md"
+            } else if which == "templates" {
+                "docs/TEMPLATES_REFERENCE.md"
+            } else if which == "doodle" {
+                "docs/SVG_DOODLE_GUIDE.md"
+            } else if which == "doctor" {
+                "docs/DOCTOR_AND_QA_GUIDE.md"
+            } else {
+                ""
+            }
+            if path.is_empty() {
+                let _ = std.sys.Stdio.write_out("[hema] Unknown guide '${which}'. Run `hema guide list` to see available guides.\n")?
+                return ()
+            }
+            let body = std.sys.Fs.read_text(path)?
+            let _ = std.sys.Stdio.write_out(body)?
+            return ()
+        }
+
+        if cmd == "skill" {
+            let sub = if args.len() > 1 { args[1].clone() } else { "print" }
+            let skill_body = std.sys.Fs.read_text("skill/hema-video-engine/SKILL.md")?
+            if sub == "print" {
+                let _ = std.sys.Stdio.write_out(skill_body)?
+                return ()
+            }
+            if sub == "install" && args.len() >= 3 {
+                let dest_file = "${args[2]}/SKILL.md"
+                std.sys.write_text(dest_file, skill_body)?
+                let _ = std.sys.Stdio.write_out("[hema] Installed Hema Agent Skill -> ${dest_file}\n")?
+                return ()
+            }
+            let _ = std.sys.Stdio.write_out("Usage: hema skill print | hema skill install <existing_dir>\nTip: Run `hema guide agent` for the full operator manual.\n")?
+            return ()
+        }
+
+        if cmd == "blueprint" || cmd == "bauhaus" || cmd == "neon" {
+            let out_path = "hema_${cmd}_launch.mp4"
+            let cfg_path = ""
+            let audio_path = ""
+            let audio_offset_s = 0.0
+            let num_bars: i32 = 8
+            let fade_in_s: f64 = 0.65
+            let fade_out_s: f64 = 0.85
+            let fade_out_explicit: bool = false
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--threads" && i + 1 < args.len() {
+                    i = i + 2
+                } else if a == "--config" && i + 1 < args.len() {
+                    cfg_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--audio" && i + 1 < args.len() {
+                    audio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--audio-offset" && i + 1 < args.len() {
+                    audio_offset_s = std.num.parse_f64(args[i + 1])?
+                    i = i + 2
+                } else if a == "--extended" {
+                    num_bars = 14
+                    if !fade_out_explicit {
+                        fade_out_s = 1.25
+                    }
+                    i = i + 1
+                } else if a == "--fade-in" && i + 1 < args.len() {
+                    fade_in_s = std.num.parse_f64(args[i + 1])?
+                    i = i + 2
+                } else if a == "--fade-out" && i + 1 < args.len() {
+                    fade_out_s = std.num.parse_f64(args[i + 1])?
+                    fade_out_explicit = true
+                    i = i + 2
+                } else if a.ends_with(".json") && cfg_path.len() == 0 {
+                    cfg_path = a.clone()
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            if cfg_path.len() > 0 {
+                let raw = std.sys.Fs.read_text(cfg_path)?
+                let spec = std.json.decode<core.LaunchPackSpec>(raw)?
+                let (st, audit) = core.render_product_launch_mp4(cmd, spec, audio_path, audio_offset_s, fade_in_s, fade_out_s, out_path)?
+                let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+                log_stats("launch-${cmd}", st)?
+                return ()
+            }
+            let (st, audit) = core.render_launch_style_full_mp4(cmd, audio_path, audio_offset_s, num_bars, fade_in_s, fade_out_s, out_path)?
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            log_stats("launch-${cmd}", st)?
+            return ()
+        }
+
+        if cmd == "glass" {
+            let sc = core.default_liquid_glass_scene()
+            let out_path = "hema_liquid_glass.mp4"
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--threads" && i + 1 < args.len() {
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.LiquidGlassScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let doc = core.run_doctor_glass(sc)?
+            let _ = std.sys.Stdio.write_out(core.format_doctor_report(doc))?
+            let (st, audit) = core.render_liquid_glass_mp4(sc, out_path)?
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            log_stats("liquid-glass-16x9", st)?
+            return ()
+        }
+
+        if cmd == "broll" {
+            if args.len() < 2 {
+                let _ = std.sys.Stdio.write_out("[hema] Missing input video for `hema broll <input.mp4>`.\n  -> Tip: Run `hema guide templates` for B-roll & caption usage, or `hema skill print`.\n")?
+                return ()
+            }
+            let in_vid = args[1].clone()
+            let sc = core.default_broll_scene(in_vid)
+            let out_path = "hema_broll_captions.mp4"
+            let i: u64 = 2
+            while i < args.len() {
+                let a = args[i]
+                if a == "--threads" && i + 1 < args.len() {
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.BRollCaptionScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let st = core.render_broll_caption_mp4(sc, out_path)?
+            log_stats("broll-captions", st)?
+            return ()
+        }
+
+        if cmd == "template" {
+            let sub = if args.len() > 1 { args[1].clone() } else { "list" }
+            if sub == "list" {
+                let _ = std.sys.Stdio.write_out("Available Hema v1.0.0 Reusable Templates:\n  - blueprint (16:9 1080p60 Industrial CAD + Swiss Architectural Launch)\n  - bauhaus   (16:9 1080p60 Swiss Bauhaus Generative + Truchet + Radial Meter)\n  - neon      (16:9 1080p60 Acid-Lime Cyber-Editorial + 3D Sculpture Launch)\n  - glass     (16:9 1080p60 Liquid Glass Product Launch)\n  - showreel  (16:9 1080p60 128 BPM Swiss Kinetic Showreel)\n  - short     (9:16 1080x1920 Editorial Kinetic Short)\n  - doodle    (16:9 1080p60 Smooth Bezier / SVG Whiteboard Doodle)\n  - broll     (16:9 1080p60 Live B-Roll + Word-Synced Captions)\n  - news      (16:9 1080p60 Live News Broadcast Template)\n")?
+                return ()
+            }
+            if sub == "clone" && args.len() >= 4 {
+                let name = args[2]
+                let dest = args[3]
+                let payload = if name == "blueprint" || name == "bauhaus" || name == "neon" {
+                    std.json.encode(core.default_launch_pack_spec())
+                } else if name == "glass" {
+                    std.json.encode(core.default_liquid_glass_scene())
+                } else if name == "short" {
+                    std.json.encode(core.default_editorial_short())
+                } else if name == "doodle" {
+                    std.json.encode(core.default_doodle_scene())
+                } else if name == "news" {
+                    std.json.encode(core.default_live_news())
+                } else if name == "broll" {
+                    std.json.encode(core.default_broll_scene("input.mp4"))
+                } else {
+                    std.json.encode(core.default_showreel_scene())
+                }
+                std.sys.write_text(dest, payload)?
+                let _ = std.sys.Stdio.write_out("[hema] cloned template '${name}' -> ${dest}\n")?
+                return ()
+            }
+            print_usage()?
+            return ()
+        }
+
+        if cmd == "showreel" {
+            let sc = core.default_showreel_scene()
+            let out_path = "hema_showreel.mp4"
+            let otio_path = ""
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--otio" && i + 1 < args.len() {
+                    otio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.ShowreelScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let doc = core.run_doctor_showreel(sc)?
+            let _ = std.sys.Stdio.write_out(core.format_doctor_report(doc))?
+            let (st, audit) = core.render_showreel_mp4(sc, out_path)?
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            log_stats("showreel-16x9", st)?
+            if !otio_path.is_empty() {
+                let otio = core.export_otio_json(sc.brand, out_path, sc.fps, sc.duration_s)
+                std.sys.write_text(otio_path, otio)?
+            }
+            return ()
+        }
+
+        if cmd == "short" {
+            let sc = core.default_editorial_short()
+            let out_path = "hema_short_9x16.mp4"
+            let otio_path = ""
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--otio" && i + 1 < args.len() {
+                    otio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.EditorialShortScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let doc = core.run_doctor_short(sc)?
+            let _ = std.sys.Stdio.write_out(core.format_doctor_report(doc))?
+            let (st, audit) = core.render_editorial_short_mp4(sc, out_path)?
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            log_stats("editorial-short-9x16", st)?
+            if !otio_path.is_empty() {
+                let otio = core.export_otio_json(sc.brand, out_path, sc.fps, sc.duration_s)
+                std.sys.write_text(otio_path, otio)?
+            }
+            return ()
+        }
+
+        if cmd == "doctor" {
+            let target_t = if args.len() > 1 { args[1].clone() } else { "all" }
+            if target_t == "--fix" && args.len() >= 4 {
+                let kind = args[2]
+                let cfg_path = args[3]
+                if kind == "glass" {
+                    let raw = std.sys.Fs.read_text(cfg_path)?
+                    let sc = std.json.decode<core.LiquidGlassScene>(raw)?
+                    let fixes = core.doctor_autofix_glass(mut sc)?
+                    std.sys.write_text(cfg_path, std.json.encode(sc))?
+                    let rep = core.run_doctor_glass(sc)?
+                    let _ = std.sys.Stdio.write_out("[hema-doctor] auto-fix applied ${fixes} adjustment(s) to ${cfg_path}\n")?
+                    let _ = std.sys.Stdio.write_out(core.format_doctor_report(rep))?
+                    return ()
+                }
+            }
+            if target_t == "all" || target_t == "glass" {
+                let rep = core.run_doctor_glass(core.default_liquid_glass_scene())?
+                let _ = std.sys.Stdio.write_out(core.format_doctor_report(rep))?
+            }
+            if target_t == "all" || target_t == "showreel" {
+                let rep = core.run_doctor_showreel(core.default_showreel_scene())?
+                let _ = std.sys.Stdio.write_out(core.format_doctor_report(rep))?
+            }
+            if target_t == "all" || target_t == "short" {
+                let rep = core.run_doctor_short(core.default_editorial_short())?
+                let _ = std.sys.Stdio.write_out(core.format_doctor_report(rep))?
+            }
+            if target_t == "all" || target_t == "doodle" {
+                let rep = core.run_doctor_doodle(core.default_doodle_scene())
+                let _ = std.sys.Stdio.write_out(core.format_doctor_report(rep))?
+            }
+            return ()
+        }
+
+        if cmd == "audit" {
+            let target_t = if args.len() > 1 { args[1].clone() } else { "showreel" }
+            let rep = if target_t == "launch" {
+                core.audit_scene_anti_slop("legacy_3card_launch", 1, 1, false, true, "Revolutionize your workflow", 0.0)
+            } else if target_t == "doodle" {
+                core.audit_scene_anti_slop("whiteboard_doodle_studio_hands", 2, 4, true, false, "HOW HEMA WORKS", 0.055)
+            } else if target_t == "short" {
+                core.audit_scene_anti_slop("editorial_short_9x16", 4, 6, true, false, "imagine rendering 60fps video", 0.0)
+            } else {
+                core.audit_scene_anti_slop("showreel_16x9_128bpm", 6, 6, true, false, "NATIVE BLOOD ENGINE", 0.0)
+            }
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(rep))?
+            return ()
+        }
+
+        if cmd == "news" || cmd == "broadcast" {
+            if args.len() >= 3 && (args[1] == "--job" || args[1] == "--broadcast-json") {
+                let rc = media_ffi.render_broadcast_job(args[2])
+                if rc != 0 {
+                    let _ = std.sys.Stdio.write_out("[hema-broadcast] failed with code ${rc}\n")?
+                }
+                return ()
+            }
+            let sc = core.default_live_news()
+            let out_path = "hema_news.mp4"
+            let otio_path = ""
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--headline-dy" && i + 1 < args.len() {
+                    sc.overrides.headline_dy = std.num.parse_f64(args[i + 1]) ?? 0.0
+                    i = i + 2
+                } else if a == "--logo-dx" && i + 1 < args.len() {
+                    sc.overrides.logo_dx = std.num.parse_f64(args[i + 1]) ?? 0.0
+                    i = i + 2
+                } else if a == "--otio" && i + 1 < args.len() {
+                    otio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.LiveNewsScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            let audit = core.audit_scene_anti_slop("live_news_broadcast", 2, 3, true, false, sc.headline, 0.0)
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            let st = core.render_live_news_mp4(sc, out_path)?
+            log_stats("live-news", st)?
+            if !otio_path.is_empty() {
+                let otio = core.export_otio_json(sc.brand, out_path, sc.fps, sc.duration_s)
+                std.sys.write_text(otio_path, otio)?
+            }
+            return ()
+        }
+
+        if cmd == "launch" {
+            let pack = if args.len() > 1 { args[1].clone() } else { "apple_keynote" }
+            let sc = if pack == "google_kinetic" { core.default_google_launch() } else { core.default_apple_launch() }
+            sc.pack = pack
+            let out_path = "hema_launch.mp4"
+            let otio_path = ""
+            let i: u64 = 2
+            while i < args.len() {
+                let a = args[i]
+                if a == "--supersample" && i + 1 < args.len() {
+                    let ss = std.num.parse_i64(args[i + 1]) ?? 1
+                    sc.supersample = ss.to_i32()
+                    i = i + 2
+                } else if a == "--otio" && i + 1 < args.len() {
+                    otio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.LaunchScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            // Automatically warn if using the legacy 3-card layout instead of hema showreel / short!
+            let audit = core.audit_scene_anti_slop("launch:${sc.pack}", 1, 2, false, true, sc.tagline, 0.0)
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            let st = core.render_launch_mp4(sc, out_path)?
+            log_stats("launch:${sc.pack}", st)?
+            if !otio_path.is_empty() {
+                let otio = core.export_otio_json(sc.product_name, out_path, sc.fps, sc.duration_s)
+                std.sys.write_text(otio_path, otio)?
+            }
+            return ()
+        }
+
+        if cmd == "doodle" {
+            let sc = core.default_doodle_scene()
+            let out_path = "hema_doodle.mp4"
+            let otio_path = ""
+            let svg_path = ""
+            let img_path = ""
+            let custom_title = ""
+            let outline_only = false
+            let left_hand = false
+            let is_explainer = false
+            let explainer_json = ""
+            let canvas_json = ""
+            let art1_path = ""
+            let art2_path = ""
+            let audio_wav = ""
+            let i: u64 = 1
+            while i < args.len() {
+                let a = args[i]
+                if a == "--otio" && i + 1 < args.len() {
+                    otio_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--svg" && i + 1 < args.len() {
+                    svg_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--image" && i + 1 < args.len() {
+                    img_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--title" && i + 1 < args.len() {
+                    custom_title = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--outline-only" {
+                    outline_only = true
+                    i = i + 1
+                } else if a == "--left-hand" {
+                    left_hand = true
+                    i = i + 1
+                } else if a == "--explainer" {
+                    is_explainer = true
+                    i = i + 1
+                } else if a == "--explainer-json" && i + 1 < args.len() {
+                    explainer_json = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--canvas-json" && i + 1 < args.len() {
+                    canvas_json = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--art1" && i + 1 < args.len() {
+                    art1_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--art2" && i + 1 < args.len() {
+                    art2_path = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--audio" && i + 1 < args.len() {
+                    audio_wav = args[i + 1].clone()
+                    i = i + 2
+                } else if a == "--threads" && i + 1 < args.len() {
+                    i = i + 2
+                } else if a.ends_with(".json") {
+                    let raw = std.sys.Fs.read_text(a)?
+                    sc = std.json.decode<core.DoodleScene>(raw)?
+                    i = i + 1
+                } else if a.ends_with(".mp4") {
+                    out_path = a.clone()
+                    i = i + 1
+                } else {
+                    i = i + 1
+                }
+            }
+            if !canvas_json.is_empty() {
+                let raw = std.sys.Fs.read_text(canvas_json)?
+                let spec = std.json.decode<core.InfiniteCanvasSpec>(raw)?
+                let st = core.render_infinite_canvas_mp4(spec, out_path)?
+                log_stats("infinite-canvas-doodle", st)?
+                return ()
+            }
+            if !explainer_json.is_empty() {
+                let raw = std.sys.Fs.read_text(explainer_json)?
+                let spec = std.json.decode<core.DoodleExplainerSpec>(raw)?
+                let st = core.render_doodle_explainer_spec_mp4(spec, out_path)?
+                log_stats("doodle-explainer-json", st)?
+                return ()
+            }
+            if is_explainer {
+                let st = core.render_doodle_explainer_mp4(art1_path, art2_path, audio_wav, out_path)?
+                log_stats("doodle-explainer", st)?
+                return ()
+            }
+            if !img_path.is_empty() {
+                let title_use = if custom_title.is_empty() { "IMAGE TO DOODLE" } else { custom_title.clone() }
+                let st = core.render_image_doodle_mp4(img_path, title_use, !outline_only, left_hand, out_path)?
+                log_stats("image-doodle", st)?
+                return ()
+            }
+            if !svg_path.is_empty() {
+                let svg_xml = std.sys.Fs.read_text(svg_path)?
+                let title_use = if custom_title.is_empty() { "SVG PATH DOODLE" } else { custom_title.clone() }
+                let st = core.render_svg_doodle_mp4(svg_xml, title_use, left_hand, out_path)?
+                log_stats("svg-doodle", st)?
+                return ()
+            }
+            let audit = core.audit_scene_anti_slop("whiteboard_doodle_studio_hands", 2, 4, true, false, sc.title, 0.055)
+            let _ = std.sys.Stdio.write_out(core.format_slop_audit(audit))?
+            let st = core.render_doodle_mp4(sc, out_path)?
+            log_stats("whiteboard-doodle", st)?
+            if !otio_path.is_empty() {
+                let otio = core.export_otio_json(sc.title, out_path, sc.fps, st.duration_s)
+                std.sys.write_text(otio_path, otio)?
+            }
+            return ()
+        }
+
+        if cmd == "import-html" || cmd == "import-remotion" {
+            if args.len() < 3 {
+                print_usage()?
+                return ()
+            }
+            let in_file = args[1]
+            let out_json = args[2]
+            let render_mp4 = ""
+            let i: u64 = 3
+            while i < args.len() {
+                if args[i] == "--render" && i + 1 < args.len() {
+                    render_mp4 = args[i + 1].clone()
+                    i = i + 2
+                } else {
+                    i = i + 1
+                }
+            }
+            let src = std.sys.Fs.read_text(in_file)?
+            let rep = core.import_web_video_source(src, cmd == "import-remotion")
+            let encoded = std.json.encode(rep)
+            std.sys.write_text(out_json, encoded)?
+            let _ = std.sys.Stdio.write_out("[hema] imported ${in_file} -> ${out_json} (format=${rep.source_format}, tier1=${rep.tier1_native_nodes}, tier2_bakes=${rep.tier2_bake_nodes})\n")?
+            if !render_mp4.is_empty() {
+                let st = core.render_launch_mp4(rep.scene, render_mp4)?
+                log_stats("imported-native-render", st)?
+            }
+            return ()
+        }
+
+        if cmd == "workbench" {
+            let port = if args.len() > 1 { std.num.parse_u64(args[1]) ?? 8787 } else { 8787 }
+            let static_dir = if args.len() > 2 { args[2].clone() } else { "./web/workbench" }
+            let _ = std.sys.Stdio.write_out("[hema] Visual Motion Workbench & MCP Server listening on http://0.0.0.0:${port}\n")?
+            let addr = std.sys.SocketAddr.V4 { ip: std.sys.Ipv4Addr { addr: 0u32 }, port: port.to_u16() }
+            let listener = std.sys.Net.listen(addr, std.sys.ListenOptions { reuse_addr: true, reuse_port: false })?
+            defer std.sys.Net.close_quiet(move listener)
+            provide { HemaWorkbenchApp(static_dir) } {
+                http.serve_on(listener, http.ServeOptions {}, |_ms: u64| -> http.TickAction { http.TickAction.Continue })?
+            }
+            return ()
+        }
+
+        let _ = std.sys.Stdio.write_out("[hema] Unknown command '${cmd}'.\n  -> Tip: Run `hema guide agent` or `hema skill print` to pull the full operator guide.\n\n")?
+        print_usage()?
+    }
+}

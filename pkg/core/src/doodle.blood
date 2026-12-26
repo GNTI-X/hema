@@ -1,0 +1,716 @@
+namespace core
+
+
+pub struct DoodleStroke {
+    pub pts_xy: Vec<f64>
+    pub total_len: f64
+    pub stroke_w: f64
+    pub color: media_ffi.Color
+    pub start_s: f64
+    pub end_s: f64
+    pub is_eraser: bool
+}
+
+pub struct DoodleTimeline {
+    pub strokes: Vec<DoodleStroke>
+    pub total_dur_s: f64
+}
+
+pub struct DoodleKinematics {
+    pub nib_x: f64
+    pub nib_y: f64
+    pub angle_rad: f64
+    pub velocity_px_s: f64
+    pub pen_down: bool
+    pub lift_progress: f64
+    pub is_erasing: bool
+    pub hand_visible: bool
+}
+
+pub fn polyline_length(pts: [f64]) -> f64 {
+    let n = pts.len() / 2
+    if n < 2 {
+        return 0.0
+    }
+    let total = 0.0
+    let i: u64 = 1
+    while i < n {
+        let x0 = pts[(i - 1) * 2]
+        let y0 = pts[(i - 1) * 2 + 1]
+        let x1 = pts[i * 2]
+        let y1 = pts[i * 2 + 1]
+        total = total + hypot_f64(x1 - x0, y1 - y0)
+        i = i + 1
+    }
+    total
+}
+
+fn push_pt(mut pts: Vec<f64>, x: f64, y: f64) {
+    pts.push(x)
+    pts.push(y)
+}
+
+fn add_stroke_raw(
+    mut list: Vec<DoodleStroke>,
+    move pts: Vec<f64>,
+    stroke_w: f64,
+    color: media_ffi.Color,
+    is_eraser: bool
+) {
+    let len = polyline_length(pts.view_of())
+    if len > 0.5 {
+        list.push(DoodleStroke {
+            pts_xy: pts,
+            total_len: len,
+            stroke_w,
+            color,
+            start_s: 0.0,
+            end_s: 0.0,
+            is_eraser,
+        })
+    }
+}
+
+fn seg(mut list: Vec<DoodleStroke>, ox: f64, oy: f64, sc: f64, coords: [f64], w: f64, c: media_ffi.Color) {
+    let pts: Vec<f64> = Vec.with_capacity(coords.len())
+    let i: u64 = 0
+    while i + 1 < coords.len() {
+        pts.push(ox + coords[i] * sc)
+        pts.push(oy + coords[i + 1] * sc)
+        i = i + 2
+    }
+    add_stroke_raw(mut list, move pts, w, c, false)
+}
+
+// Single-line Hershey-style vector stroke font (authentic single-pass handwriting)
+pub fn append_stroke_char(mut list: Vec<DoodleStroke>, ch: u8, ox: f64, oy: f64, sc: f64, w: f64, c: media_ffi.Color) -> f64 {
+    let u = if ch >= 97u8 && ch <= 122u8 { ch - 32u8 } else { ch }
+    if u == 32u8 {
+        return 0.65 * sc
+    }
+    if u == 65u8 { // A
+        seg(mut list, ox, oy, sc, [0.0, 1.0, 0.35, 0.0, 0.7, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.14, 0.65, 0.56, 0.65], w, c)
+    } else if u == 66u8 { // B
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.48, 0.0, 0.62, 0.14, 0.62, 0.34, 0.45, 0.48, 0.0, 0.48], w, c)
+        seg(mut list, ox, oy, sc, [0.45, 0.48, 0.66, 0.62, 0.66, 0.86, 0.48, 1.0, 0.0, 1.0], w, c)
+    } else if u == 67u8 { // C
+        seg(mut list, ox, oy, sc, [0.65, 0.16, 0.48, 0.0, 0.2, 0.0, 0.0, 0.22, 0.0, 0.78, 0.2, 1.0, 0.48, 1.0, 0.65, 0.84], w, c)
+    } else if u == 68u8 { // D
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.42, 0.0, 0.66, 0.22, 0.66, 0.78, 0.42, 1.0, 0.0, 1.0], w, c)
+    } else if u == 69u8 { // E
+        seg(mut list, ox, oy, sc, [0.6, 0.0, 0.0, 0.0, 0.0, 1.0, 0.62, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.48, 0.48, 0.48], w, c)
+    } else if u == 70u8 { // F
+        seg(mut list, ox, oy, sc, [0.6, 0.0, 0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.48, 0.48, 0.48], w, c)
+    } else if u == 71u8 { // G
+        seg(mut list, ox, oy, sc, [0.64, 0.16, 0.46, 0.0, 0.2, 0.0, 0.0, 0.22, 0.0, 0.78, 0.2, 1.0, 0.5, 1.0, 0.66, 0.82, 0.66, 0.54, 0.36, 0.54], w, c)
+    } else if u == 72u8 { // H
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.64, 0.0, 0.64, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.48, 0.64, 0.48], w, c)
+    } else if u == 73u8 { // I
+        seg(mut list, ox, oy, sc, [0.1, 0.0, 0.5, 0.0], w, c)
+        seg(mut list, ox, oy, sc, [0.3, 0.0, 0.3, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.1, 1.0, 0.5, 1.0], w, c)
+        return 0.72 * sc
+    } else if u == 74u8 { // J
+        seg(mut list, ox, oy, sc, [0.56, 0.0, 0.56, 0.78, 0.38, 1.0, 0.16, 1.0, 0.0, 0.82], w, c)
+    } else if u == 75u8 { // K
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.62, 0.0, 0.0, 0.55, 0.64, 1.0], w, c)
+    } else if u == 76u8 { // L
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0, 0.58, 1.0], w, c)
+    } else if u == 77u8 { // M
+        seg(mut list, ox, oy, sc, [0.0, 1.0, 0.0, 0.0, 0.38, 0.56, 0.76, 0.0, 0.76, 1.0], w, c)
+        return 0.96 * sc
+    } else if u == 78u8 { // N
+        seg(mut list, ox, oy, sc, [0.0, 1.0, 0.0, 0.0, 0.64, 1.0, 0.64, 0.0], w, c)
+    } else if u == 79u8 { // O
+        seg(mut list, ox, oy, sc, [0.33, 0.0, 0.62, 0.16, 0.68, 0.5, 0.62, 0.84, 0.33, 1.0, 0.06, 0.84, 0.0, 0.5, 0.06, 0.16, 0.33, 0.0], w, c)
+    } else if u == 80u8 { // P
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.48, 0.0, 0.64, 0.16, 0.64, 0.38, 0.48, 0.54, 0.0, 0.54], w, c)
+    } else if u == 81u8 { // Q
+        seg(mut list, ox, oy, sc, [0.33, 0.0, 0.62, 0.16, 0.68, 0.5, 0.62, 0.84, 0.33, 1.0, 0.06, 0.84, 0.0, 0.5, 0.06, 0.16, 0.33, 0.0], w, c)
+        seg(mut list, ox, oy, sc, [0.42, 0.74, 0.72, 1.04], w, c)
+    } else if u == 82u8 { // R
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.46, 0.0, 0.62, 0.16, 0.62, 0.36, 0.46, 0.52, 0.0, 0.52], w, c)
+        seg(mut list, ox, oy, sc, [0.36, 0.52, 0.66, 1.0], w, c)
+    } else if u == 83u8 { // S
+        seg(mut list, ox, oy, sc, [0.62, 0.16, 0.44, 0.0, 0.18, 0.0, 0.02, 0.16, 0.02, 0.34, 0.22, 0.48, 0.48, 0.56, 0.64, 0.72, 0.64, 0.86, 0.46, 1.0, 0.16, 1.0, 0.0, 0.84], w, c)
+    } else if u == 84u8 { // T
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.66, 0.0], w, c)
+        seg(mut list, ox, oy, sc, [0.33, 0.0, 0.33, 1.0], w, c)
+    } else if u == 85u8 { // U
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.0, 0.76, 0.18, 1.0, 0.48, 1.0, 0.66, 0.76, 0.66, 0.0], w, c)
+    } else if u == 86u8 { // V
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.34, 1.0, 0.68, 0.0], w, c)
+    } else if u == 87u8 { // W
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.18, 1.0, 0.40, 0.42, 0.62, 1.0, 0.80, 0.0], w, c)
+        return 1.0 * sc
+    } else if u == 88u8 { // X
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.64, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.64, 0.0, 0.0, 1.0], w, c)
+    } else if u == 89u8 { // Y
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.33, 0.5, 0.66, 0.0], w, c)
+        seg(mut list, ox, oy, sc, [0.33, 0.5, 0.33, 1.0], w, c)
+    } else if u == 90u8 { // Z
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.64, 0.0, 0.0, 1.0, 0.64, 1.0], w, c)
+    } else if u == 48u8 { // 0
+        seg(mut list, ox, oy, sc, [0.3, 0.0, 0.58, 0.16, 0.6, 0.84, 0.3, 1.0, 0.02, 0.84, 0.0, 0.16, 0.3, 0.0], w, c)
+    } else if u == 49u8 { // 1
+        seg(mut list, ox, oy, sc, [0.16, 0.18, 0.36, 0.0, 0.36, 1.0], w, c)
+        seg(mut list, ox, oy, sc, [0.14, 1.0, 0.58, 1.0], w, c)
+    } else if u == 50u8 { // 2
+        seg(mut list, ox, oy, sc, [0.04, 0.2, 0.22, 0.0, 0.48, 0.0, 0.62, 0.18, 0.62, 0.38, 0.0, 1.0, 0.64, 1.0], w, c)
+    } else if u == 51u8 { // 3
+        seg(mut list, ox, oy, sc, [0.04, 0.14, 0.24, 0.0, 0.5, 0.0, 0.62, 0.18, 0.62, 0.34, 0.38, 0.48, 0.64, 0.64, 0.64, 0.84, 0.48, 1.0, 0.18, 1.0, 0.02, 0.86], w, c)
+    } else if u == 52u8 { // 4
+        seg(mut list, ox, oy, sc, [0.5, 1.0, 0.5, 0.0, 0.0, 0.68, 0.66, 0.68], w, c)
+    } else if u == 53u8 { // 5
+        seg(mut list, ox, oy, sc, [0.6, 0.0, 0.06, 0.0, 0.04, 0.44, 0.46, 0.44, 0.64, 0.62, 0.64, 0.84, 0.46, 1.0, 0.14, 1.0, 0.0, 0.86], w, c)
+    } else if u == 54u8 { // 6
+        seg(mut list, ox, oy, sc, [0.58, 0.12, 0.38, 0.0, 0.14, 0.08, 0.0, 0.42, 0.0, 0.82, 0.2, 1.0, 0.48, 1.0, 0.64, 0.8, 0.64, 0.58, 0.46, 0.44, 0.14, 0.44, 0.0, 0.6], w, c)
+    } else if u == 55u8 { // 7
+        seg(mut list, ox, oy, sc, [0.0, 0.0, 0.64, 0.0, 0.24, 1.0], w, c)
+    } else if u == 56u8 { // 8
+        seg(mut list, ox, oy, sc, [0.32, 0.48, 0.08, 0.34, 0.08, 0.14, 0.24, 0.0, 0.42, 0.0, 0.58, 0.14, 0.58, 0.34, 0.32, 0.48, 0.62, 0.66, 0.62, 0.86, 0.46, 1.0, 0.18, 1.0, 0.02, 0.86, 0.02, 0.66, 0.32, 0.48], w, c)
+    } else if u == 57u8 { // 9
+        seg(mut list, ox, oy, sc, [0.64, 0.34, 0.48, 0.52, 0.16, 0.52, 0.02, 0.34, 0.02, 0.14, 0.2, 0.0, 0.48, 0.0, 0.64, 0.18, 0.64, 0.72, 0.44, 1.0, 0.14, 1.0], w, c)
+    } else if u == 45u8 { // -
+        seg(mut list, ox, oy, sc, [0.1, 0.5, 0.55, 0.5], w, c)
+    } else if u == 43u8 { // +
+        seg(mut list, ox, oy, sc, [0.32, 0.2, 0.32, 0.8], w, c)
+        seg(mut list, ox, oy, sc, [0.04, 0.5, 0.6, 0.5], w, c)
+    } else if u == 33u8 { // !
+        seg(mut list, ox, oy, sc, [0.25, 0.0, 0.25, 0.72], w, c)
+        seg(mut list, ox, oy, sc, [0.25, 0.9, 0.25, 1.0], w, c)
+        return 0.5 * sc
+    } else if u == 46u8 { // .
+        seg(mut list, ox, oy, sc, [0.2, 0.9, 0.26, 1.0], w, c)
+        return 0.45 * sc
+    } else if u == 58u8 { // :
+        seg(mut list, ox, oy, sc, [0.2, 0.3, 0.24, 0.38], w, c)
+        seg(mut list, ox, oy, sc, [0.2, 0.78, 0.24, 0.86], w, c)
+        return 0.45 * sc
+    } else if u == 62u8 { // >
+        seg(mut list, ox, oy, sc, [0.06, 0.2, 0.54, 0.5, 0.06, 0.8], w, c)
+    }
+    0.84 * sc
+}
+
+pub fn append_stroke_text(
+    mut list: Vec<DoodleStroke>,
+    text: str,
+    x: f64, y: f64,
+    height_px: f64,
+    stroke_w: f64,
+    color: media_ffi.Color
+) {
+    let cx = x
+    let i: u64 = 0
+    while i < text.len() {
+        let adv = append_stroke_char(mut list, text.byte(i), cx, y, height_px, stroke_w, color)
+        cx = cx + adv
+        i = i + 1
+    }
+}
+
+// Built-in hand-drawn doodle icons & connectors
+pub fn append_doodle_box(
+    mut list: Vec<DoodleStroke>,
+    x: f64, y: f64, w: f64, h: f64,
+    stroke_w: f64, color: media_ffi.Color
+) {
+    // Slightly organic hand-sketched rounded box
+    let pts: Vec<f64> = Vec.new()
+    push_pt(mut pts, x + 14.0, y)
+    push_pt(mut pts, x + w * 0.5, y - 2.0)
+    push_pt(mut pts, x + w - 14.0, y + 1.0)
+    push_pt(mut pts, x + w, y + 14.0)
+    push_pt(mut pts, x + w + 1.5, y + h * 0.5)
+    push_pt(mut pts, x + w - 1.0, y + h - 14.0)
+    push_pt(mut pts, x + w - 14.0, y + h)
+    push_pt(mut pts, x + w * 0.5, y + h + 1.5)
+    push_pt(mut pts, x + 14.0, y + h - 1.0)
+    push_pt(mut pts, x, y + h - 14.0)
+    push_pt(mut pts, x - 1.5, y + h * 0.5)
+    push_pt(mut pts, x + 1.0, y + 14.0)
+    push_pt(mut pts, x + 14.0, y)
+    add_stroke_raw(mut list, move pts, stroke_w, color, false)
+}
+
+pub fn append_doodle_arrow(
+    mut list: Vec<DoodleStroke>,
+    x0: f64, y0: f64, x1: f64, y1: f64,
+    stroke_w: f64, color: media_ffi.Color
+) {
+    let mx = (x0 + x1) * 0.5
+    let my = (y0 + y1) * 0.5 - 12.0
+    let shaft: Vec<f64> = Vec.new()
+    push_pt(mut shaft, x0, y0)
+    push_pt(mut shaft, mx, my)
+    push_pt(mut shaft, x1, y1)
+    add_stroke_raw(mut list, move shaft, stroke_w, color, false)
+
+    let ang = atan2_f64(y1 - my, x1 - mx)
+    let hl = 20.0
+    let head: Vec<f64> = Vec.new()
+    push_pt(mut head, x1 - hl * cos_f64(ang - 0.52), y1 - hl * sin_f64(ang - 0.52))
+    push_pt(mut head, x1, y1)
+    push_pt(mut head, x1 - hl * cos_f64(ang + 0.52), y1 - hl * sin_f64(ang + 0.52))
+    add_stroke_raw(mut list, move head, stroke_w, color, false)
+}
+
+pub fn append_doodle_icon(
+    mut list: Vec<DoodleStroke>,
+    icon: str,
+    cx: f64, cy: f64, size: f64,
+    stroke_w: f64, color: media_ffi.Color
+) {
+    let s = size * 0.5
+    if icon == "lightning" {
+        seg(mut list, cx - s, cy - s, size, [0.58, 0.0, 0.18, 0.54, 0.52, 0.54, 0.34, 1.0, 0.84, 0.42, 0.48, 0.42, 0.58, 0.0], stroke_w, color)
+    } else if icon == "chart" {
+        seg(mut list, cx - s, cy - s, size, [0.05, 0.05, 0.05, 0.92, 0.95, 0.92], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.16, 0.78, 0.38, 0.52, 0.56, 0.62, 0.88, 0.16], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.72, 0.16, 0.88, 0.16, 0.88, 0.34], stroke_w, color)
+    } else if icon == "rocket" {
+        seg(mut list, cx - s, cy - s, size, [0.5, 0.04, 0.72, 0.36, 0.72, 0.76, 0.28, 0.76, 0.28, 0.36, 0.5, 0.04], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.28, 0.56, 0.1, 0.82, 0.28, 0.76], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.72, 0.56, 0.9, 0.82, 0.72, 0.76], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.42, 0.78, 0.5, 0.98, 0.58, 0.78], stroke_w, color)
+    } else {
+        // Checkmark circle
+        seg(mut list, cx - s, cy - s, size, [0.5, 0.05, 0.85, 0.2, 0.95, 0.5, 0.85, 0.82, 0.5, 0.95, 0.16, 0.82, 0.05, 0.5, 0.16, 0.2, 0.5, 0.05], stroke_w, color)
+        seg(mut list, cx - s, cy - s, size, [0.26, 0.52, 0.44, 0.70, 0.76, 0.32], stroke_w, color)
+    }
+}
+
+pub fn append_erase_swipe(
+    mut list: Vec<DoodleStroke>,
+    w: f64, h: f64,
+    board_color: media_ffi.Color
+) {
+    let pts: Vec<f64> = Vec.new()
+    push_pt(mut pts, 140.0, 140.0)
+    push_pt(mut pts, w - 140.0, 220.0)
+    push_pt(mut pts, 140.0, 440.0)
+    push_pt(mut pts, w - 140.0, 560.0)
+    push_pt(mut pts, 140.0, 780.0)
+    push_pt(mut pts, w - 140.0, h - 140.0)
+    add_stroke_raw(mut list, move pts, 240.0, board_color, true)
+}
+
+// Schedule all strokes with distance-proportional pen-lift gaps
+pub fn build_doodle_timeline(move raw_strokes: Vec<DoodleStroke>, draw_speed_px_s: f64, start_offset_s: f64) -> DoodleTimeline {
+    let out: Vec<DoodleStroke> = Vec.with_capacity(raw_strokes.len())
+    let cursor_t = start_offset_s
+    let prev_x = 0.0
+    let prev_y = 0.0
+    let has_prev = false
+
+    let i: u64 = 0
+    while i < raw_strokes.len() {
+        let st = raw_strokes.get_view(i) ?? continue
+        let sx = st.pts_xy[0]
+        let sy = st.pts_xy[1]
+        if has_prev {
+            let jump_dist = hypot_f64(sx - prev_x, sy - prev_y)
+            let lift_s = clamp_f64(0.055 + jump_dist / 2600.0, 0.055, 0.30)
+            cursor_t = cursor_t + lift_s
+        }
+        let speed = if st.is_eraser { draw_speed_px_s * 3.8 } else { draw_speed_px_s }
+        let dur_s = max_f64(st.total_len / max_f64(speed, 50.0), 0.045)
+        let st_start = cursor_t
+        let st_end = cursor_t + dur_s
+        let n_pts = st.pts_xy.len() / 2
+        prev_x = st.pts_xy[(n_pts - 1) * 2]
+        prev_y = st.pts_xy[(n_pts - 1) * 2 + 1]
+        has_prev = true
+        cursor_t = st_end
+
+        out.push(DoodleStroke {
+            pts_xy: st.pts_xy.clone(),
+            total_len: st.total_len,
+            stroke_w: st.stroke_w,
+            color: st.color,
+            start_s: st_start,
+            end_s: st_end,
+            is_eraser: st.is_eraser,
+        })
+        i = i + 1
+    }
+
+    DoodleTimeline {
+        strokes: out,
+        total_dur_s: cursor_t + 0.8,
+    }
+}
+
+fn eval_polyline_at_arc(pts: [f64], target_arc: f64) -> (f64, f64, f64) {
+    let n = pts.len() / 2
+    if n < 2 {
+        return (0.0, 0.0, 0.0)
+    }
+    let acc = 0.0
+    let i: u64 = 1
+    while i < n {
+        let x0 = pts[(i - 1) * 2]
+        let y0 = pts[(i - 1) * 2 + 1]
+        let x1 = pts[i * 2]
+        let y1 = pts[i * 2 + 1]
+        let seg_len = hypot_f64(x1 - x0, y1 - y0)
+        if acc + seg_len >= target_arc || i == n - 1 {
+            let frac = if seg_len > 0.0001 { clamp_f64((target_arc - acc) / seg_len, 0.0, 1.0) } else { 1.0 }
+            let px = lerp(x0, x1, frac)
+            let py = lerp(y0, y1, frac)
+            let ang = atan2_f64(y1 - y0, x1 - x0)
+            return (px, py, ang)
+        }
+        acc = acc + seg_len
+        i = i + 1
+    }
+    (pts[(n - 1) * 2], pts[(n - 1) * 2 + 1], 0.0)
+}
+
+// Sample exact pen nib position, velocity, clamped wrist angle, and pen-lift arc at time t_s
+pub fn sample_doodle_kinematics(tl: DoodleTimeline, t_s: f64) -> DoodleKinematics {
+    if tl.strokes.len() == 0 {
+        return DoodleKinematics {
+            nib_x: 0.0, nib_y: 0.0, angle_rad: 0.0, velocity_px_s: 0.0,
+            pen_down: false, lift_progress: 1.0, is_erasing: false, hand_visible: false,
+        }
+    }
+
+    // Entry approach before first stroke
+    let first = tl.strokes[0]
+    if t_s < first.start_s {
+        let enter_p = ease_out_cubic(clamp_f64(t_s / max_f64(first.start_s, 0.01), 0.0, 1.0))
+        let tx = first.pts_xy[0]
+        let ty = first.pts_xy[1]
+        return DoodleKinematics {
+            nib_x: lerp(tx + 280.0, tx, enter_p),
+            nib_y: lerp(ty + 340.0, ty, enter_p),
+            angle_rad: 0.0,
+            velocity_px_s: 0.0,
+            pen_down: false,
+            lift_progress: 1.0 - enter_p,
+            is_erasing: false,
+            hand_visible: true,
+        }
+    }
+
+    let i: u64 = 0
+    while i < tl.strokes.len() {
+        let st = tl.strokes[i]
+        if t_s >= st.start_s && t_s <= st.end_s {
+            let dur = max_f64(st.end_s - st.start_s, 0.001)
+            let p = clamp_f64((t_s - st.start_s) / dur, 0.0, 1.0)
+            // Subtle ease-in/out on stroke start & end for natural human hand inertia
+            let eased_p = lerp(p, ease_in_out_cubic(p), 0.28)
+            let arc = eased_p * st.total_len
+            let (nx, ny, tang) = eval_polyline_at_arc(st.pts_xy.view_of(), arc)
+            // Deterministic subtle wrist angle clamped to natural [-0.26, +0.28] rad
+            let wrist = clamp_f64(sin_f64(tang) * 0.22, -0.26, 0.28)
+            let vel = (st.total_len / dur) * (0.72 + 0.56 * sin_f64(p * PI))
+            return DoodleKinematics {
+                nib_x: nx,
+                nib_y: ny,
+                angle_rad: wrist,
+                velocity_px_s: vel,
+                pen_down: true,
+                lift_progress: 0.0,
+                is_erasing: st.is_eraser,
+                hand_visible: true,
+            }
+        }
+        // Parabolic pen-lift travel arc between stroke i and i+1
+        if i + 1 < tl.strokes.len() {
+            let next_st = tl.strokes[i + 1]
+            if t_s > st.end_s && t_s < next_st.start_s {
+                let gap = max_f64(next_st.start_s - st.end_s, 0.001)
+                let p = clamp_f64((t_s - st.end_s) / gap, 0.0, 1.0)
+                let ep = ease_in_out_cubic(p)
+                let n_prev = st.pts_xy.len() / 2
+                let x0 = st.pts_xy[(n_prev - 1) * 2]
+                let y0 = st.pts_xy[(n_prev - 1) * 2 + 1]
+                let x1 = next_st.pts_xy[0]
+                let y1 = next_st.pts_xy[1]
+                let lift = sin_f64(p * PI)
+                return DoodleKinematics {
+                    nib_x: lerp(x0, x1, ep),
+                    nib_y: lerp(y0, y1, ep) - lift * 22.0,
+                    angle_rad: 0.06 * lift,
+                    velocity_px_s: 0.0,
+                    pen_down: false,
+                    lift_progress: lift,
+                    is_erasing: next_st.is_eraser,
+                    hand_visible: true,
+                }
+            }
+        }
+        i = i + 1
+    }
+
+    // Exit smoothly off bottom-right after last stroke
+    let last = tl.strokes[tl.strokes.len() - 1]
+    let n_last = last.pts_xy.len() / 2
+    let lx = last.pts_xy[(n_last - 1) * 2]
+    let ly = last.pts_xy[(n_last - 1) * 2 + 1]
+    let exit_p = ease_in_out_cubic(clamp_f64((t_s - last.end_s) / 0.55, 0.0, 1.0))
+    DoodleKinematics {
+        nib_x: lerp(lx, lx + 420.0, exit_p),
+        nib_y: lerp(ly, ly + 460.0, exit_p),
+        angle_rad: 0.12 * exit_p,
+        velocity_px_s: 0.0,
+        pen_down: false,
+        lift_progress: exit_p,
+        is_erasing: last.is_eraser,
+        hand_visible: exit_p < 0.99,
+    }
+}
+
+// =========================================================================
+// SMOOTH CURVE & COMPLEX ILLUSTRATION ENGINE (Cubic/Quad Bezier, Arcs,
+// Organic Mountains, and Sinusoidal 3D DNA Double Helix)
+// =========================================================================
+
+pub fn append_cubic_bezier(
+    mut list: Vec<DoodleStroke>,
+    x0: f64, y0: f64,
+    cx1: f64, cy1: f64,
+    cx2: f64, cy2: f64,
+    x1: f64, y1: f64,
+    steps: i32,
+    stroke_w: f64,
+    color: media_ffi.Color
+) {
+    let n = if steps < 8 { 8 } else { steps }
+    let pts: Vec<f64> = Vec.with_capacity((n + 1).to_u64() * 2)
+    let i: i32 = 0
+    while i <= n {
+        let t = i.to_f64() / n.to_f64()
+        let u = 1.0 - t
+        let px = u*u*u*x0 + 3.0*u*u*t*cx1 + 3.0*u*t*t*cx2 + t*t*t*x1
+        let py = u*u*u*y0 + 3.0*u*u*t*cy1 + 3.0*u*t*t*cy2 + t*t*t*y1
+        push_pt(mut pts, px, py)
+        i = i + 1
+    }
+    add_stroke_raw(mut list, move pts, stroke_w, color, false)
+}
+
+pub fn append_quad_bezier(
+    mut list: Vec<DoodleStroke>,
+    x0: f64, y0: f64,
+    cx: f64, cy: f64,
+    x1: f64, y1: f64,
+    steps: i32,
+    stroke_w: f64,
+    color: media_ffi.Color
+) {
+    let n = if steps < 8 { 8 } else { steps }
+    let pts: Vec<f64> = Vec.with_capacity((n + 1).to_u64() * 2)
+    let i: i32 = 0
+    while i <= n {
+        let t = i.to_f64() / n.to_f64()
+        let u = 1.0 - t
+        let px = u*u*x0 + 2.0*u*t*cx + t*t*x1
+        let py = u*u*y0 + 2.0*u*t*cy + t*t*y1
+        push_pt(mut pts, px, py)
+        i = i + 1
+    }
+    add_stroke_raw(mut list, move pts, stroke_w, color, false)
+}
+
+pub fn append_smooth_arc(
+    mut list: Vec<DoodleStroke>,
+    cx: f64, cy: f64,
+    rx: f64, ry: f64,
+    start_rad: f64, end_rad: f64,
+    steps: i32,
+    stroke_w: f64,
+    color: media_ffi.Color
+) {
+    let n = if steps < 10 { 10 } else { steps }
+    let pts: Vec<f64> = Vec.with_capacity((n + 1).to_u64() * 2)
+    let i: i32 = 0
+    while i <= n {
+        let t = i.to_f64() / n.to_f64()
+        let ang = lerp(start_rad, end_rad, t)
+        push_pt(mut pts, cx + cos_f64(ang) * rx, cy + sin_f64(ang) * ry)
+        i = i + 1
+    }
+    add_stroke_raw(mut list, move pts, stroke_w, color, false)
+}
+
+// Complex organic curved Alpine Mountain Range with curved ridges, snowline contours,
+// winding S-curve valley river, sun arc, and drifting curved clouds
+pub fn append_doodle_mountain_range(
+    mut list: Vec<DoodleStroke>,
+    ox: f64, oy: f64, w: f64, h: f64,
+    ink: media_ffi.Color,
+    river_col: media_ffi.Color,
+    sun_col: media_ffi.Color
+) {
+    // 1. Distant curved mountain horizon ridge (smooth cubic Bezier slopes)
+    append_cubic_bezier(mut list,
+        ox + w * 0.02, oy + h * 0.72,
+        ox + w * 0.14, oy + h * 0.50,
+        ox + w * 0.22, oy + h * 0.26,
+        ox + w * 0.30, oy + h * 0.28,
+        28, 5.5, ink
+    )
+    append_cubic_bezier(mut list,
+        ox + w * 0.30, oy + h * 0.28,
+        ox + w * 0.38, oy + h * 0.30,
+        ox + w * 0.44, oy + h * 0.52,
+        ox + w * 0.52, oy + h * 0.55,
+        24, 5.5, ink
+    )
+
+    // 2. Hero central alpine peak with graceful organic concave slopes
+    append_cubic_bezier(mut list,
+        ox + w * 0.26, oy + h * 0.78,
+        ox + w * 0.40, oy + h * 0.58,
+        ox + w * 0.49, oy + h * 0.16,
+        ox + w * 0.57, oy + h * 0.10,
+        32, 6.5, ink
+    )
+    append_cubic_bezier(mut list,
+        ox + w * 0.57, oy + h * 0.10,
+        ox + w * 0.65, oy + h * 0.18,
+        ox + w * 0.76, oy + h * 0.56,
+        ox + w * 0.94, oy + h * 0.76,
+        32, 6.5, ink
+    )
+
+    // 3. Curved alpine ridge spine & wavy snow-cap contour
+    append_cubic_bezier(mut list,
+        ox + w * 0.57, oy + h * 0.10,
+        ox + w * 0.55, oy + h * 0.28,
+        ox + w * 0.62, oy + h * 0.44,
+        ox + w * 0.58, oy + h * 0.64,
+        24, 4.2, ink
+    )
+    append_cubic_bezier(mut list,
+        ox + w * 0.45, oy + h * 0.33,
+        ox + w * 0.51, oy + h * 0.41,
+        ox + w * 0.55, oy + h * 0.28,
+        ox + w * 0.60, oy + h * 0.36,
+        20, 4.2, river_col
+    )
+    append_quad_bezier(mut list,
+        ox + w * 0.60, oy + h * 0.36,
+        ox + w * 0.65, oy + h * 0.41,
+        ox + w * 0.70, oy + h * 0.33,
+        16, 4.2, river_col
+    )
+
+    // 4. Right secondary curved foothill
+    append_cubic_bezier(mut list,
+        ox + w * 0.68, oy + h * 0.46,
+        ox + w * 0.76, oy + h * 0.28,
+        ox + w * 0.84, oy + h * 0.29,
+        ox + w * 0.98, oy + h * 0.62,
+        26, 5.2, ink
+    )
+
+    // 5. Winding S-curve valley river (two parallel flowing Bezier banks)
+    append_cubic_bezier(mut list,
+        ox + w * 0.48, oy + h * 0.66,
+        ox + w * 0.30, oy + h * 0.74,
+        ox + w * 0.62, oy + h * 0.82,
+        ox + w * 0.34, oy + h * 0.96,
+        32, 5.2, river_col
+    )
+    append_cubic_bezier(mut list,
+        ox + w * 0.55, oy + h * 0.67,
+        ox + w * 0.42, oy + h * 0.75,
+        ox + w * 0.78, oy + h * 0.83,
+        ox + w * 0.56, oy + h * 0.96,
+        32, 5.2, river_col
+    )
+
+    // 6. Rising sun arc + curved organic cloud puffs
+    append_smooth_arc(mut list, ox + w * 0.82, oy + h * 0.16, 36.0, 36.0, 0.0, TAU, 28, 5.0, sun_col)
+    append_cubic_bezier(mut list,
+        ox + w * 0.10, oy + h * 0.22,
+        ox + w * 0.12, oy + h * 0.12,
+        ox + w * 0.24, oy + h * 0.12,
+        ox + w * 0.26, oy + h * 0.20,
+        18, 4.0, ink
+    )
+    append_cubic_bezier(mut list,
+        ox + w * 0.26, oy + h * 0.20,
+        ox + w * 0.34, oy + h * 0.14,
+        ox + w * 0.40, oy + h * 0.24,
+        ox + w * 0.34, oy + h * 0.26,
+        16, 4.0, ink
+    )
+}
+
+// Complex Sinusoidal 3D DNA Double Helix with smooth curved sugar-phosphate backbones,
+// gently arched color-coded A-T / G-C base-pair rungs, and phosphate nodes
+pub fn append_doodle_dna_helix(
+    mut list: Vec<DoodleStroke>,
+    cx: f64, top_y: f64, height: f64,
+    amp_x: f64, turns: f64,
+    strand_a_col: media_ffi.Color,
+    strand_b_col: media_ffi.Color,
+    rung_a_col: media_ffi.Color,
+    rung_b_col: media_ffi.Color
+) {
+    let steps: i32 = 84
+    // 1. Primary sugar-phosphate backbone strand A (smooth sinusoidal curve)
+    let pts_a: Vec<f64> = Vec.with_capacity((steps + 1).to_u64() * 2)
+    let i: i32 = 0
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let phase = t * turns * TAU
+        let px = cx + sin_f64(phase) * amp_x
+        let py = top_y + t * height
+        push_pt(mut pts_a, px, py)
+        i = i + 1
+    }
+    add_stroke_raw(mut list, move pts_a, 7.2, strand_a_col, false)
+
+    // 2. Complementary sugar-phosphate backbone strand B (180 deg phase shift)
+    let pts_b: Vec<f64> = Vec.with_capacity((steps + 1).to_u64() * 2)
+    let j: i32 = 0
+    while j <= steps {
+        let t = j.to_f64() / steps.to_f64()
+        let phase = t * turns * TAU + PI
+        let px = cx + sin_f64(phase) * amp_x
+        let py = top_y + t * height
+        push_pt(mut pts_b, px, py)
+        j = j + 1
+    }
+    add_stroke_raw(mut list, move pts_b, 7.2, strand_b_col, false)
+
+    // 3. Gently arched base-pair hydrogen-bond rungs (A-T vs G-C alternating colors)
+    let n_rungs: i32 = 16
+    let k: i32 = 1
+    while k < n_rungs {
+        let t = k.to_f64() / n_rungs.to_f64()
+        let phase = t * turns * TAU
+        let xa = cx + sin_f64(phase) * amp_x
+        let xb = cx + sin_f64(phase + PI) * amp_x
+        let y = top_y + t * height
+        let span = abs_f64(xb - xa)
+        if span > 26.0 {
+            let xm = (xa + xb) * 0.5
+            let arch = cos_f64(phase) * 9.0
+            let col_left = if k % 2 == 0 { rung_a_col } else { rung_b_col }
+            let col_right = if k % 2 == 0 { rung_b_col } else { rung_a_col }
+            append_quad_bezier(mut list, xa, y, (xa + xm) * 0.5, y - arch, xm, y - arch * 0.5, 10, 4.6, col_left)
+            append_quad_bezier(mut list, xm, y - arch * 0.5, (xm + xb) * 0.5, y - arch, xb, y, 10, 4.6, col_right)
+        }
+        k = k + 1
+    }
+}

@@ -1,0 +1,53 @@
+namespace core
+
+
+test "animation springs, easing, camera directives, and hex color parsing" {
+    assert abs_f64(ease_out_cubic(0.0)) < 0.001
+    assert abs_f64(ease_out_cubic(1.0) - 1.0) < 0.001
+    let sp = spring_eval(0.5, 180.0, 18.0)
+    assert sp > 0.7 && sp < 1.25
+    let cam = eval_camera_directive("dolly in, 3s, slow ease-in-out", 1.5, 3.0)
+    assert cam.zoom > 1.02 && cam.zoom < 1.07
+    let c = parse_hex_color("#E11D48", 1.0)
+    assert c.r > 0.85 && c.g < 0.15 && c.b > 0.25
+}
+
+test "doodle stroke font, kinematics, pen-lift arcs, and 48kHz velocity-coupled audio" {
+    let sc = default_doodle_scene()
+    let tl = compile_doodle_scene_timeline(sc)
+    assert tl.strokes.len() > 25
+    assert tl.total_dur_s > 4.0
+
+    // Sample during first active stroke
+    let first_mid = (tl.strokes[0].start_s + tl.strokes[0].end_s) * 0.5
+    let kin_draw = sample_doodle_kinematics(tl, first_mid)
+    assert kin_draw.pen_down
+    assert kin_draw.velocity_px_s > 100.0
+    assert kin_draw.lift_progress == 0.0
+
+    // Sample during a pen-lift travel gap between stroke 0 and 1
+    let gap_mid = (tl.strokes[0].end_s + tl.strokes[1].start_s) * 0.5
+    let kin_lift = sample_doodle_kinematics(tl, gap_mid)
+    assert !kin_lift.pen_down
+    assert kin_lift.lift_progress > 0.5
+
+    // Verify 48kHz velocity-coupled marker foley generates real audible signal
+    let abuf = create_audio_buffer(2.5)
+    mix_doodle_foley(mut abuf, tl, 0.2, false)
+    let rms = master_normalize_lufs(mut abuf, 0.14)
+    assert rms > 0.05
+}
+
+test "HyperFrames HTML/GSAP importer and OpenTimelineIO NLE exporter" {
+    let sample_html = "<html><head><title>Pulse AI</title><style>body{background:#0b1020;color:#fff}.accent{color:#38BDF8}</style></head><body><h1>PULSE AI 2.0</h1><h2>Autonomous video pipelines at native speed</h2><script>gsap.to('.card',{y:0,stagger:0.15})</script></body></html>"
+    let rep = import_web_video_source(sample_html, false)
+    assert rep.detected_gsap
+    assert rep.scene.product_name == "PULSE AI 2.0"
+    assert rep.scene.accent_hex == "#38BDF8"
+    assert rep.tier2_bake_nodes == 0
+
+    let otio = export_otio_json("PulseLaunch", "pulse_launch.mp4", 60, 8.0)
+    assert otio.contains("Timeline.1")
+    assert otio.contains("V1_Hema_Master")
+    assert otio.contains("480")
+}

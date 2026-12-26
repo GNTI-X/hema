@@ -1,0 +1,19 @@
+{
+  "brand": "PULSEWATCH ULTRA",
+  "eyebrow": "GRADE-5 TITANIUM WEARABLE",
+  "headline": "Titanium Meets Precision.",
+  "subheadline": "Sapphire crystal, dual-band GPS, 14-day battery & live HRV recovery.",
+  "window_title": "pulseos-kernel  /  biometric_engine.rs",
+  "code_line_1": "let hrv = sensor.dual_optical_ppg(hz: 250, noise_floor: -92.0)",
+  "code_line_2": "gps.lock_dual_band(L1_L5, accuracy_m: 0.4) // 14-day battery",
+  "metric_1_val": "14 DAYS",
+  "metric_1_label": "SOLAR TITANIUM BATTERY",
+  "metric_2_val": "100m",
+  "metric_2_label": "EN13319 DIVE CERTIFIED",
+  "cta_text": "PRE-ORDER NOW",
+  "cta_url": "pulsewatch.io/ultra",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "duration_s": 10.0
+}
