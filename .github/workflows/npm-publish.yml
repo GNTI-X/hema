@@ -45,9 +45,10 @@ jobs:
           echo "$HOME/.local/blood" >> "$GITHUB_PATH"
           "$HOME/.local/blood/blood" --version
 
-      - name: Build Hema release binary
+      - name: Fetch Blood packages and build Hema release binary
         run: |
           mkdir -p dist
+          blood pkg fetch
           blood build app.main --release -o dist/hema
           ls -lh dist/hema
 
