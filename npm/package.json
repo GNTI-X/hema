@@ -13,7 +13,7 @@
     "url": "https://github.com/GNTI-X/hema/issues"
   },
   "bin": {
-    "hema": "./bin/hema.js"
+    "hema": "bin/hema.js"
   },
   "files": [
     "bin/",
