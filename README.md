@@ -3,7 +3,7 @@
 **Zero-Chromium, zero-FFmpeg, zero-GPL programmatic video, living whiteboard, 3D character, motion-graphics, product launch, and broadcast news engine written in [Blood](https://github.com/anomalyco/blood) and C99.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-166534.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-3.4.0-0C0E12.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.4.1-0C0E12.svg)](CHANGELOG.md)
 [![Stack](https://img.shields.io/badge/Stack-Blood%20%2B%20C99%20%2B%20Cairo-0B57D0.svg)](#architecture--license-clean-stack)
 [![Output](https://img.shields.io/badge/Output-1080p%20CFR%20H.264%2FAAC-166534.svg)](#audio-dsp--encoding)
 

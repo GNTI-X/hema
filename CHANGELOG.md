@@ -2,6 +2,10 @@
 
 All notable changes to **Hema** are documented in this file.
 
+## [3.4.1] - 2026-12-26
+### Fixed
+- **Zero-Compile OIDC Validation:** First end-to-end GitHub Actions OIDC publish of both `@gnti-x/hema-linux-x64@3.4.1` and `@gnti-x/hema@3.4.1` with Sigstore provenance.
+
 ## [3.4.0] - 2026-12-26
 ### Added
 - **Zero-Compile npm Installs (`@gnti-x/hema-linux-x64`):** Added prebuilt Linux x64 `optionalDependency` package bundling the release `hema` binary and runtime `assets/` (16 studio fonts, hands, characters, and offline Africa vector map).
