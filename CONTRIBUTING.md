@@ -26,7 +26,7 @@ blood build app.main --release -o dist/hema
 - `pkg/media_ffi/csrc/`: Native C99 rendering, OpenH264 encoding/decoding, ISO-BMFF muxer/demuxer, broadcast presets, transitions, and Anatomical FK characters.
 - `assets/broadcast/`: Offline Natural Earth 110m Africa vector map (`africa_110m.json`).
 - `skill/`: Modular `SKILL.md` agent guides.
-- `npm/`: Node.js CLI wrapper (`@hema-studio/hema`).
+- `npm/`: Node.js CLI wrapper (`@gnti-x/hema`).
 
 ## Submitting a Pull Request
 

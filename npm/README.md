@@ -1,11 +1,11 @@
-# @hema-studio/hema
+# @gnti-x/hema
 
 CLI wrapper and agent skill bundle for **Hema v3.3.0** (zero-Chromium, zero-FFmpeg, zero-GPL native Blood + C99 video and broadcast news engine).
 
 ## Install
 
 ```bash
-npm install -g @hema-studio/hema
+npm install -g @gnti-x/hema
 ```
 
 ## Usage

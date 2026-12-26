@@ -1,0 +1,38 @@
+name: Publish npm package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: npm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Ensure npm supports OIDC trusted publishing (>=11.5.1)
+        run: npm install -g npm@latest && npm --version
+
+      - name: Validate CLI and package contents
+        run: |
+          node --check bin/hema.js
+          node bin/hema.js init-skills /tmp/test-hema-skills
+          test "$(ls /tmp/test-hema-skills/*/SKILL.md | wc -l)" -eq 5
+          rm -rf /tmp/test-hema-skills
+          npm pack --dry-run
+
+      - name: Publish @gnti-x/hema to npm with provenance
+        run: npm publish --access public --provenance

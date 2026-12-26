@@ -5,7 +5,7 @@ All notable changes to **Hema** are documented in this file.
 ## [3.3.0] - 2026-12-26
 ### Added
 - **10-Transition Broadcast Library (`hema_broadcast_presets.c`):** Offscreen double-buffered Cairo transitions selectable per scene (`crossfade`, `dip_to_black`, `dip_to_white`, `slide_left`, `slide_right`, `slide_up`, `wipe_left`, `wipe_diagonal`, `iris_zoom`, `luma_curtain`).
-- **Open-Source Packaging:** Added `npm/` CLI wrapper (`@hema-studio/hema` with `hema init-skills`), `scripts/install.sh`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, GitHub Actions CI, and issue/PR templates.
+- **Open-Source Packaging:** Added `npm/` CLI wrapper (`@gnti-x/hema` with `hema init-skills`), `scripts/install.sh`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, GitHub Actions CI, and issue/PR templates.
 ### Changed
 - **Monotonic Slow-Drift Ken Burns:** Enforced forward-only zoom (`z1 >= z0`, capped `<= 0.065` drift) so still photographs never reverse or bounce back.
 - **Portable Asset Paths:** Replaced all local sandbox paths in `recipes.blood` and demo JSONs with clean relative paths.

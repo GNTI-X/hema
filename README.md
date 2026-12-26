@@ -163,9 +163,9 @@ docker compose build
 docker compose run --rm hema news --job demos/22-hema-news-v3/render_job.json
 ```
 
-### Option 3: npm CLI Wrapper (`@hema-studio/hema`)
+### Option 3: npm CLI Wrapper (`@gnti-x/hema`)
 ```bash
-npm install -g @hema-studio/hema
+npm install -g @gnti-x/hema
 hema init-skills ./skills
 hema doctor all
 hema compose demos/01-swiss-aperture-showreel/film.json "" out.mp4
