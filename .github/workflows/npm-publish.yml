@@ -33,7 +33,7 @@ jobs:
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends \
-                build-essential clang-16 pkg-config curl ca-certificates patchelf binutils \
+                build-essential clang-16 git pkg-config curl ca-certificates patchelf binutils \
                 libcairo2-dev libpango1.0-dev libfontconfig1-dev \
                 librsvg2-dev libgdk-pixbuf-2.0-dev \
                 libopenh264-dev libvo-aacenc-dev
