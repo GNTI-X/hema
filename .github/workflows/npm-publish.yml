@@ -40,8 +40,8 @@ jobs:
 
               ln -sf /usr/bin/clang-16 /usr/local/bin/clang
               export BLOOD_CC=/usr/bin/clang-16
-              clang --version | head -n 2
-              ldd --version | head -n 1
+              clang --version
+              ldd --version
 
               # Install Blood v0.0.23 (SHA-256 verified)
               archive="blood-${BLOOD_VERSION}-linux-x86_64.tar.gz"
