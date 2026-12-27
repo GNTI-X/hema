@@ -1,6 +1,7 @@
 # Build artifacts
 dist/
 npm-linux-x64/bin/
+npm-linux-x64/lib/
 npm-linux-x64/assets/
 hema-linux-x64.tar.gz
 target/

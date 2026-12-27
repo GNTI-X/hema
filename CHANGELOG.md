@@ -2,6 +2,14 @@
 
 All notable changes to **Hema** are documented in this file.
 
+## [3.4.2] - 2026-12-27
+### Fixed
+- **Debian 12 (`glibc 2.36+`) Prebuilt Binary Baseline:** Switched the `@gnti-x/hema-linux-x64` release build from `ubuntu-26.04` (glibc 2.43 / `libopenh264.so.8`) to a `debian:bookworm` container (glibc 2.36) so the single prebuilt binary runs on Debian 12+, Ubuntu 24.04+, Ubuntu 26.04+, Fedora, and Arch.
+- **Bundled Permissive Codec Libraries (`$ORIGIN/../lib` rpath):** Bundled unmodified `libopenh264.so.7` (BSD-2-Clause) and `libvo-aacenc.so.0` (Apache-2.0) into `@gnti-x/hema-linux-x64/lib/` (keeping all LGPL libs dynamically linked) to eliminate `libopenh264.so.6/.7/.8` SONAME mismatches across distros.
+- **Cross-Distro CI Smoke Tests:** Added automated `debian:bookworm`, `ubuntu:24.04`, and `ubuntu-latest` smoke tests (without `libopenh264`/`libvo-aacenc` apt packages installed) plus a strict `GLIBC <= 2.36` ELF version audit.
+### Added
+- **`hema setup` Fallback:** Added a helpful fallback command and clearer `ld.so` error diagnostics in `npm/bin/hema.js` for unsupported platforms, musl/Alpine, or missing host libraries.
+
 ## [3.4.1] - 2026-12-26
 ### Fixed
 - **Zero-Compile OIDC Validation:** First end-to-end GitHub Actions OIDC publish of both `@gnti-x/hema-linux-x64@3.4.1` and `@gnti-x/hema@3.4.1` with Sigstore provenance.

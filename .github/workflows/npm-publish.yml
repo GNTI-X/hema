@@ -22,55 +22,111 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install MIT/BSD/Apache native build dependencies
+      - name: Build inside Debian 12 (bookworm, glibc 2.36) and bundle permissive codecs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq \
-            build-essential clang pkg-config \
-            libcairo2-dev libpango1.0-dev libfontconfig1-dev \
-            librsvg2-dev libgdk-pixbuf-2.0-dev \
-            libopenh264-dev libvo-aacenc-dev
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            -e BLOOD_VERSION="${BLOOD_VERSION}" \
+            debian:bookworm \
+            bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                build-essential clang-16 pkg-config curl ca-certificates patchelf binutils \
+                libcairo2-dev libpango1.0-dev libfontconfig1-dev \
+                librsvg2-dev libgdk-pixbuf-2.0-dev \
+                libopenh264-dev libvo-aacenc-dev
 
-      - name: Install Blood v0.0.23 (SHA-256 verified)
-        run: |
-          archive="blood-${BLOOD_VERSION}-linux-x86_64.tar.gz"
-          base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
-          tmp=$(mktemp -d)
-          curl -fsSL "$base/$archive" -o "$tmp/$archive"
-          curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
-          (cd "$tmp" && grep "  $archive\$" SHA256SUMS.txt > archive.sha256 && sha256sum -c archive.sha256)
-          mkdir -p "$HOME/.local/blood"
-          tar -xzf "$tmp/$archive" -C "$HOME/.local/blood"
-          rm -rf "$tmp"
-          echo "$HOME/.local/blood" >> "$GITHUB_PATH"
-          "$HOME/.local/blood/blood" --version
+              ln -sf /usr/bin/clang-16 /usr/local/bin/clang
+              export BLOOD_CC=/usr/bin/clang-16
+              clang --version | head -n 2
+              ldd --version | head -n 1
 
-      - name: Fetch Blood packages and build Hema release binary
-        run: |
-          mkdir -p dist
-          blood pkg fetch
-          blood build app.main --release -o dist/hema
-          ls -lh dist/hema
+              # Install Blood v0.0.23 (SHA-256 verified)
+              archive="blood-${BLOOD_VERSION}-linux-x86_64.tar.gz"
+              base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
+              tmp=$(mktemp -d)
+              curl -fsSL "$base/$archive" -o "$tmp/$archive"
+              curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
+              (cd "$tmp" && grep "  $archive\$" SHA256SUMS.txt > archive.sha256 && sha256sum -c archive.sha256)
+              mkdir -p /opt/blood
+              tar -xzf "$tmp/$archive" -C /opt/blood
+              rm -rf "$tmp"
+              export PATH="/opt/blood:$PATH"
+              blood --version
 
-      - name: Verify zero GPL/FFmpeg/Chromium dynamic links
-        run: |
-          echo "=== NEEDED shared libraries ==="
-          readelf -d dist/hema | grep NEEDED
-          ! readelf -d dist/hema | grep -iE "libav|libx264|libx265|chromium|cef|electron"
+              # Fetch packages and build release binary against glibc 2.36
+              rm -rf dist npm-linux-x64/bin npm-linux-x64/lib npm-linux-x64/assets
+              mkdir -p dist npm-linux-x64/bin npm-linux-x64/lib npm-linux-x64/assets
+              blood pkg fetch
+              blood build app.main --release -o dist/hema
 
-      - name: Smoke test binary with HEMA_ASSETS_DIR
-        run: |
-          chmod +x dist/hema
-          HEMA_ASSETS_DIR="$PWD/assets" ./dist/hema doctor all
+              # Bundle permissive codecs (BSD-2 libopenh264, Apache-2.0 libvo-aacenc)
+              # while keeping all LGPL libs dynamically linked to the host system.
+              for soname in $(readelf -d dist/hema | grep NEEDED | grep -oE "lib(openh264|vo-aacenc)\.so\.[0-9]+"); do
+                src=$(ldd dist/hema | awk "\$1 == \"$soname\" {print \$3}")
+                echo "Bundling $soname from $src"
+                test -n "$src" && test -e "$src"
+                cp -L "$src" "npm-linux-x64/lib/$soname"
+              done
+              test -n "$(ls -A npm-linux-x64/lib)"
 
-      - name: Stage @gnti-x/hema-linux-x64 package and release tarball
-        run: |
-          mkdir -p npm-linux-x64/bin npm-linux-x64/assets
-          cp dist/hema npm-linux-x64/bin/hema
-          chmod +x npm-linux-x64/bin/hema
-          cp -r assets/. npm-linux-x64/assets/
-          tar -czf hema-linux-x64.tar.gz -C npm-linux-x64 bin assets
+              # Set $ORIGIN/../lib rpath so bundled codecs resolve from any working dir
+              patchelf --set-rpath "\$ORIGIN/../lib" dist/hema
+              cp dist/hema npm-linux-x64/bin/hema
+              chmod +x npm-linux-x64/bin/hema
+              cp -r assets/. npm-linux-x64/assets/
+
+              echo "=== RPATH / RUNPATH ==="
+              readelf -d npm-linux-x64/bin/hema | grep -E "RPATH|RUNPATH|NEEDED"
+
+              # Audit: zero FFmpeg / GPL / Chromium dynamic links
+              ! readelf -d npm-linux-x64/bin/hema | grep -iE "libav|libx264|libx265|chromium|cef|electron"
+
+              # Audit: max required GLIBC symbol version must be <= 2.36
+              for f in npm-linux-x64/bin/hema npm-linux-x64/lib/*.so*; do
+                max_glibc=$(objdump -T "$f" | grep -oE "GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?" | sort -uV | tail -n 1 || true)
+                echo "Max GLIBC for $f: ${max_glibc:-none}"
+                if [ -n "$max_glibc" ]; then
+                  ver="${max_glibc#GLIBC_}"
+                  newest=$(printf "%s\n2.36\n" "$ver" | sort -V | tail -n 1)
+                  if [ "$newest" != "2.36" ]; then
+                    echo "ERROR: $f requires $max_glibc (> GLIBC_2.36)"
+                    exit 1
+                  fi
+                fi
+              done
+
+              ls -lh npm-linux-x64/bin npm-linux-x64/lib
+            '
+          tar -czf hema-linux-x64.tar.gz -C npm-linux-x64 bin lib assets THIRD_PARTY_NOTICES.md
           ls -lh hema-linux-x64.tar.gz
+
+      - name: Smoke test staged binary across Debian 12, Ubuntu 24.04, and host Ubuntu (NO codec apt packages)
+        run: |
+          for img in debian:bookworm ubuntu:24.04; do
+            echo "=== Smoke testing on $img (no libopenh264/libvo-aacenc installed) ==="
+            docker run --rm -v "$PWD/npm-linux-x64:/pkg:ro" "$img" bash -euxo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends \
+                libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libfontconfig1 \
+                librsvg2-2 libgdk-pixbuf-2.0-0
+              ldd /pkg/bin/hema
+              ! ldd /pkg/bin/hema | grep "not found"
+              HEMA_ASSETS_DIR=/pkg/assets /pkg/bin/hema doctor all
+            '
+          done
+
+          echo "=== Smoke testing on host runner (no libopenh264/libvo-aacenc installed) ==="
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libfontconfig1 \
+            librsvg2-2 libgdk-pixbuf-2.0-0
+          ldd npm-linux-x64/bin/hema
+          ! ldd npm-linux-x64/bin/hema | grep "not found"
+          HEMA_ASSETS_DIR="$PWD/npm-linux-x64/assets" npm-linux-x64/bin/hema doctor all
 
       - name: Upload staged package artifact
         uses: actions/upload-artifact@v4
@@ -78,6 +134,7 @@ jobs:
           name: npm-linux-x64
           path: |
             npm-linux-x64/bin/hema
+            npm-linux-x64/lib/
             hema-linux-x64.tar.gz
           retention-days: 7
 

@@ -3,7 +3,7 @@
 **Zero-Chromium, zero-FFmpeg, zero-GPL programmatic video, living whiteboard, 3D character, motion-graphics, product launch, and broadcast news engine written in [Blood](https://github.com/anomalyco/blood) and C99.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-166534.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-3.4.1-0C0E12.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-3.4.2-0C0E12.svg)](CHANGELOG.md)
 [![Stack](https://img.shields.io/badge/Stack-Blood%20%2B%20C99%20%2B%20Cairo-0B57D0.svg)](#architecture--license-clean-stack)
 [![Output](https://img.shields.io/badge/Output-1080p%20CFR%20H.264%2FAAC-166534.svg)](#audio-dsp--encoding)
 
@@ -170,7 +170,7 @@ hema init-skills ./skills
 hema doctor all
 hema compose demos/01-swiss-aperture-showreel/film.json "" out.mp4
 ```
-On Linux x64, `@gnti-x/hema` automatically pulls the prebuilt `@gnti-x/hema-linux-x64` binary and bundled `assets/` via `optionalDependencies` — no Blood compiler needed. Ensure the MIT/BSD/Apache/LGPL-dynamic runtime libraries are installed (`libcairo2`, `libpango-1.0-0`, `libpangocairo-1.0-0`, `libfontconfig1`, `librsvg2-2`, `libgdk-pixbuf-2.0-0`, `libopenh264-7`, `libvo-aacenc0`).
+On Linux x64 (`glibc 2.36+`), `@gnti-x/hema` automatically pulls `@gnti-x/hema-linux-x64` built on **Debian 12 (`bookworm`)**, bundling `assets/` plus permissive codec libs (`libopenh264.so.7`, `libvo-aacenc.so.0` via `$ORIGIN/../lib` rpath) — no Blood compiler needed. Ensure the standard host rendering libraries are installed (`libcairo2`, `libpango-1.0-0`, `libpangocairo-1.0-0`, `libfontconfig1`, `librsvg2-2`, `libgdk-pixbuf-2.0-0`). On older glibc, musl/Alpine, or non-x64 hosts, run `hema setup` for source-build instructions.
 
 ### Complete CLI Reference
 ```bash

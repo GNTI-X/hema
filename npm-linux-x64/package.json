@@ -1,7 +1,7 @@
 {
   "name": "@gnti-x/hema-linux-x64",
-  "version": "3.4.1",
-  "description": "Prebuilt Linux x64 native binary and bundled assets for @gnti-x/hema (zero-compile install).",
+  "version": "3.4.2",
+  "description": "Prebuilt Linux x64 (glibc 2.36+) native binary, bundled permissive codecs (OpenH264/vo-aacenc), and runtime assets for @gnti-x/hema.",
   "license": "MIT",
   "os": [
     "linux"
@@ -20,7 +20,9 @@
   },
   "files": [
     "bin/",
-    "assets/"
+    "lib/",
+    "assets/",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "keywords": [
     "hema",
